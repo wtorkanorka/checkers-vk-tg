@@ -1,23 +1,9 @@
-import { type ReactNode } from "react";
-import { BottomMenu } from "./components/bottomMenu";
+import { useEffect, useState, type ReactNode } from "react";
 
 interface ILayout {
   children: ReactNode;
 }
 
 export const Layout = ({ children }: ILayout) => {
-  return (
-    <div
-      style={{
-        height: "100vh",
-        overflowY: "hidden",
-        position: "relative",
-        paddingBottom: "50px",
-      }}
-    >
-      <div className="h-full w-full overflow-y-auto pb-[35px]">{children}</div>
-
-      <BottomMenu />
-    </div>
-  );
+  return <div></div>;
 };
