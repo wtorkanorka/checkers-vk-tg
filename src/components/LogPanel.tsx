@@ -141,9 +141,17 @@ export function LogPanel({ visible = import.meta.env.DEV, maxVisible = 200 }: Lo
                   <span className="text-[10px] text-gray-500 shrink-0 w-20 truncate">
                     {formatTime(entry.timestamp)}
                   </span>
-                  <p className="text-[11px] leading-tight break-words truncate flex-1 text-gray-200">
-                    {entry.message}
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[11px] leading-tight break-words truncate text-gray-200">
+                      {entry.message}
+                    </p>
+                    {entry.source && (
+                      <p className="text-[9px] leading-tight break-words truncate text-gray-500 mt-0.5">
+                        {entry.source.file.split('/').pop()}:{entry.source.line}
+                        {entry.source.column != null ? `:${entry.source.column}` : ''}
+                      </p>
+                    )}
+                  </div>
                 </div>
               ))
             )}
