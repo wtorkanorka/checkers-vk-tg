@@ -1,4 +1,4 @@
-import type { Move } from '../game/rules';
+import Piece from './Piece';
 
 type SquareProps = {
   field: number;
@@ -9,10 +9,18 @@ type SquareProps = {
   size?: number;
 };
 
-export default function Square({ field, cell, selected, highlighted, onClick, size = 60 }: SquareProps) {
-  const isDark = Math.floor((field - 1) / 4) % 2 === 0
-    ? ((field - 1) % 4) % 2 === 0
-    : ((field - 1) % 4) % 2 === 1;
+export default function Square({
+  field,
+  cell,
+  selected,
+  highlighted,
+  onClick,
+  size = 60,
+}: SquareProps) {
+  const isDark =
+    Math.floor((field - 1) / 4) % 2 === 0
+      ? ((field - 1) % 4) % 2 === 0
+      : ((field - 1) % 4) % 2 === 1;
 
   return (
     <button
@@ -24,13 +32,13 @@ export default function Square({ field, cell, selected, highlighted, onClick, si
         backgroundColor: highlighted
           ? '#4ade80'
           : selected
-          ? '#fbbf24'
-          : isDark
-          ? '#7695a3'
-          : '#e8f0fe',
+            ? '#fbbf24'
+            : isDark
+              ? '#7695a3'
+              : '#e8f0fe',
       }}
     >
-      {cell && <div className="w-3/4 h-3/4"></div>}
+      {cell && <Piece cell={cell} selected={selected} size={size * 0.7} />}
     </button>
   );
 }

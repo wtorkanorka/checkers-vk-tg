@@ -7,7 +7,8 @@ const SUPABASE_SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE")!;
 function corsHeaders(origin: string | null) {
   return {
     "Access-Control-Allow-Origin": origin || "*",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
 }
@@ -15,7 +16,9 @@ function corsHeaders(origin: string | null) {
 serve(async (req) => {
   // CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
+    return new Response("ok", {
+      headers: corsHeaders(req.headers.get("origin")),
+    });
   }
 
   try {
@@ -23,7 +26,10 @@ serve(async (req) => {
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Missing authorization" }), {
         status: 401,
-        headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(req.headers.get("origin")),
+        },
       });
     }
 
@@ -35,11 +41,17 @@ serve(async (req) => {
     });
 
     // Проверяем JWT и получаем пользователя
-    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(jwt);
+    const {
+      data: { user },
+      error: authError,
+    } = await supabaseAdmin.auth.getUser(jwt);
     if (authError || !user) {
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
-        headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(req.headers.get("origin")),
+        },
       });
     }
 
@@ -70,24 +82,39 @@ serve(async (req) => {
       if (error) throw error;
       return new Response(JSON.stringify(data || []), {
         status: 200,
-        headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(req.headers.get("origin")),
+        },
       });
     }
 
     // ── report и csv: только для teacher ──
     if (role !== "teacher") {
-      return new Response(JSON.stringify({ error: "Forbidden: teacher role required" }), {
-        status: 403,
-        headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
-      });
+      return new Response(
+        JSON.stringify({ error: "Forbidden: teacher role required" }),
+        {
+          status: 403,
+          headers: {
+            "Content-Type": "application/json",
+            ...corsHeaders(req.headers.get("origin")),
+          },
+        },
+      );
     }
 
     if (type === "report") {
       if (!from || !to) {
-        return new Response(JSON.stringify({ error: "Missing period (from, to)" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
-        });
+        return new Response(
+          JSON.stringify({ error: "Missing period (from, to)" }),
+          {
+            status: 400,
+            headers: {
+              "Content-Type": "application/json",
+              ...corsHeaders(req.headers.get("origin")),
+            },
+          },
+        );
       }
       const { data, error } = await supabaseAdmin.rpc("get_group_report", {
         p_from: from,
@@ -96,16 +123,25 @@ serve(async (req) => {
       if (error) throw error;
       return new Response(JSON.stringify(data || []), {
         status: 200,
-        headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(req.headers.get("origin")),
+        },
       });
     }
 
     if (type === "csv") {
       if (!from || !to) {
-        return new Response(JSON.stringify({ error: "Missing period (from, to)" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
-        });
+        return new Response(
+          JSON.stringify({ error: "Missing period (from, to)" }),
+          {
+            status: 400,
+            headers: {
+              "Content-Type": "application/json",
+              ...corsHeaders(req.headers.get("origin")),
+            },
+          },
+        );
       }
       const { data, error } = await supabaseAdmin.rpc("get_group_report_csv", {
         p_from: from,
@@ -125,12 +161,23 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({ error: "Unknown type" }), {
       status: 400,
-      headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
+      headers: {
+        "Content-Type": "application/json",
+        ...corsHeaders(req.headers.get("origin")),
+      },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }), {
-      status: 500,
-      headers: { "Content-Type": "application/json", ...corsHeaders(req.headers.get("origin")) },
-    });
+    return new Response(
+      JSON.stringify({
+        error: err instanceof Error ? err.message : String(err),
+      }),
+      {
+        status: 500,
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(req.headers.get("origin")),
+        },
+      },
+    );
   }
 });

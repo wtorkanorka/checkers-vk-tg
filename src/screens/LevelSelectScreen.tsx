@@ -1,7 +1,7 @@
 import { useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../hooks/useGame';
-import { webApp } from '../telegram/webApp';
+import { webApp, getSafeAreaCss } from '../telegram/webApp';
 
 type LevelOption = {
   value: 2 | 4 | 6;
@@ -35,7 +35,14 @@ export default function LevelSelectScreen() {
   const handleBack = useCallback(() => navigate('/'), [navigate]);
 
   return (
-    <div className="min-h-screen p-4" style={{ backgroundColor: 'var(--tg-theme-bg-color, #ffffff)', color: 'var(--tg-theme-text-color, #000000)' }}>
+    <div
+      className="min-h-screen p-4"
+      style={{
+        backgroundColor: 'var(--tg-theme-bg-color, #ffffff)',
+        color: 'var(--tg-theme-text-color, #000000)',
+        padding: getSafeAreaCss(),
+      }}
+    >
       <div className="max-w-md mx-auto">
         <h1 className="text-xl font-bold mb-6">Выбор сложности</h1>
 

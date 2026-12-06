@@ -1,8 +1,6 @@
-import type { Board, Cell } from '../game/board';
-import type { Move } from '../game/rules';
-import { toCoords } from '../game/board';
-import Piece from './Piece';
-import Square from './Square';
+import type { Board, Cell } from "../game/board";
+import type { Move } from "../game/rules";
+import Square from "./Square";
 
 type BoardProps = {
   board: Board;
@@ -13,14 +11,22 @@ type BoardProps = {
   showNumbers?: boolean;
 };
 
-export default function Board({ board, selectedField, highlightMoves, onSquareClick, size = 400, showNumbers = false }: BoardProps) {
+export default function Board({
+  board,
+  selectedField,
+  highlightMoves,
+  onSquareClick,
+  size = 400,
+  // showNumbers = false,
+}: BoardProps) {
   const cellSize = size / 8;
 
   // Построить сетку 8x8: только тёмные поля имеют шашки
   const grid: { field: number; cell: Cell | null }[] = [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
-      const isDark = (row % 2 === 0 && col % 2 === 0) || (row % 2 === 1 && col % 2 === 1);
+      const isDark =
+        (row % 2 === 0 && col % 2 === 0) || (row % 2 === 1 && col % 2 === 1);
       if (isDark) {
         const field = row * 4 + Math.floor(col / 2) + 1;
         grid.push({ field, cell: board[field - 1] });
@@ -36,19 +42,24 @@ export default function Board({ board, selectedField, highlightMoves, onSquareCl
       style={{
         width: size,
         height: size,
-        border: '2px solid #333',
-        borderRadius: '4px',
+        border: "2px solid #333",
+        borderRadius: "4px",
       }}
     >
       {grid.map(({ field, cell }) => {
         if (!field) {
           return (
-            <div key={`empty-${field}`} style={{ width: cellSize, height: cellSize }} />
+            <div
+              key={`empty-${field}`}
+              style={{ width: cellSize, height: cellSize }}
+            />
           );
         }
 
         const selected = selectedField === field;
-        const highlighted = highlightMoves.some((m) => m.from === field || m.to === field);
+        const highlighted = highlightMoves.some(
+          (m) => m.from === field || m.to === field,
+        );
 
         return (
           <Square

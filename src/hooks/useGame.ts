@@ -4,14 +4,13 @@ import {
   applyMove,
   getBoard,
   getCurrentSide,
-  getStatus,
   getHistory,
   type GameState,
-  type Move,
 } from '../game/gameState';
-import { getLegalMoves, initialBoard } from '../game/rules';
-import { createGame, finishGame, type GameLevel, type MoveRecord } from '../api/games';
-import { webApp } from '../telegram/webApp';
+import type { Move } from '../game/rules';
+import { getLegalMoves } from '../game/rules';
+import { createGame, finishGame as finishGameApi, type GameLevel, type MoveRecord } from '../api/games';
+import { enqueue, setupOfflineQueue, type QueuedGame } from '../storage/offlineQueue';
 
 type AiWorker = Worker & {
   postMessage: (msg: { board: any[]; side: string; depth: number }) => void;
@@ -43,6 +42,7 @@ export function useGame(): UseGameResult {
   const aiWorkerRef = useRef<AiWorker | null>(null);
   const gameIdRef = useRef<string | null>(null);
   const startTimeRef = useRef<number>(0);
+  const offlineCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const worker = new Worker(new URL('../game/ai.worker.ts', import.meta.url));
@@ -61,6 +61,24 @@ export function useGame(): UseGameResult {
     return () => {
       worker.terminate();
       aiWorkerRef.current = null;
+    };
+  }, []);
+
+  // Офлайн-очередь: flush при старте и при восстановлении сети
+  useEffect(() => {
+    offlineCleanupRef.current = setupOfflineQueue(async (game: QueuedGame) => {
+      const data = await createGame(game.level);
+      await finishGameApi(
+        data.id,
+        game.result,
+        game.movesCount,
+        game.durationSec,
+        game.moves,
+      );
+    });
+
+    return () => {
+      offlineCleanupRef.current?.();
     };
   }, []);
 
@@ -85,12 +103,14 @@ export function useGame(): UseGameResult {
     setSelectedField(null);
     setHighlightMoves([]);
     startTimeRef.current = performance.now();
+    gameIdRef.current = null;
 
     try {
       const data = await createGame(newLevel);
       gameIdRef.current = data.id;
     } catch (err) {
-      console.warn('[useGame] Не удалось создать партию в БД:', err);
+      gameIdRef.current = `offline-${crypto.randomUUID()}`;
+      console.warn('[useGame] Игра офлайн:', err);
     }
   }, []);
 
@@ -174,18 +194,37 @@ export function useGame(): UseGameResult {
       captured: m.captures,
     }));
 
+    const gameData = {
+      level,
+      result,
+      movesCount,
+      durationSec,
+      moves: moveRecords,
+    };
+
     try {
-      if (gameIdRef.current) {
-        await finishGame(gameIdRef.current, result, movesCount, durationSec, moveRecords);
+      if (gameIdRef.current && !String(gameIdRef.current).startsWith('offline-')) {
+        await finishGameApi(
+          gameIdRef.current,
+          result,
+          movesCount,
+          durationSec,
+          moveRecords,
+        );
+      } else {
+        // Игра была создана офлайн — сразу кладём в очередь, не зная API
+        enqueue(gameData);
+        console.warn('[useGame] Игра офлайн, результат в очереди');
       }
     } catch (err) {
-      console.warn('[useGame] Не удалось записать результат в БД:', err);
+      enqueue(gameData);
+      console.warn('[useGame] Результат в офлайн-очередь:', err);
     }
   }
 
   const finishGame = useCallback(async (result: 'win' | 'loss' | 'draw') => {
     await finishGameResult(result);
-  }, [state]);
+  }, [state, level]);
 
   return {
     state,

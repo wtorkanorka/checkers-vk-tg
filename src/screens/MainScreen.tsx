@@ -1,10 +1,12 @@
 import { useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { webApp } from '../telegram/webApp';
+import { useToast } from '../hooks/useToast';
+import { webApp, getSafeAreaCss } from '../telegram/webApp';
 
 export default function MainScreen() {
   const { user, isLoading, isTeacher, signIn } = useAuth();
+  const { show } = useToast();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -16,13 +18,14 @@ export default function MainScreen() {
     if (initData && !user) {
       signIn(initData).catch((err) => {
         console.error('[MainScreen] Auth error:', err);
+        show('Ошибка авторизации. Попробуйте ещё раз.', 'error');
       });
     }
-  }, [user, signIn]);
+  }, [user, signIn, show]);
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center min-h-screen" style={{ padding: getSafeAreaCss() }}>
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
       </div>
     );
@@ -36,7 +39,14 @@ export default function MainScreen() {
   const handleReport = useCallback(() => navigate('/report'), [navigate]);
 
   return (
-    <div className="min-h-screen p-4" style={{ backgroundColor: 'var(--tg-theme-bg-color, #ffffff)', color: 'var(--tg-theme-text-color, #000000)' }}>
+    <div
+      className="min-h-screen p-4"
+      style={{
+        backgroundColor: 'var(--tg-theme-bg-color, #ffffff)',
+        color: 'var(--tg-theme-text-color, #000000)',
+        padding: getSafeAreaCss(),
+      }}
+    >
       <div className="max-w-md mx-auto">
         <h1 className="text-2xl font-bold mb-6 text-center">Русские шашки</h1>
 

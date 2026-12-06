@@ -168,5 +168,13 @@ export const webApp: WebAppInterface = isTelegramAvailable()
   ? createReal()
   : createDev();
 
+/** CSS-строка с padding для safe area (например: "env(safe-area-inset-top, 0px) ..."). */
+export function getSafeAreaCss(): string {
+  const { top, bottom } = webApp.getSafeArea();
+  const t = top > 0 ? `env(safe-area-inset-top, ${top}px)` : '0';
+  const b = bottom > 0 ? `env(safe-area-inset-bottom, ${bottom}px)` : '0';
+  return `${t} 0 ${b} 0`;
+}
+
 export default webApp;
 export type { WebAppInterface, TelegramUser, ThemeParams };

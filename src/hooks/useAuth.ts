@@ -1,15 +1,14 @@
-import * as React from 'react';
-import type { ReactNode } from 'react';
-import { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../api/supabaseClient';
-import { signInWithTelegram } from '../api/auth';
-import { webApp } from '../telegram/webApp';
+import * as React from "react";
+import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { supabase } from "../api/supabaseClient";
+import { signInWithTelegram } from "../api/auth";
 
 export type AppUser = {
   id: string;
   telegram_id: number;
   display_name: string;
-  role: 'student' | 'teacher';
+  role: "student" | "teacher";
 };
 
 type AuthContextType = {
@@ -34,8 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser({
           id: data.session.user.id,
           telegram_id: profile?.telegram_id ?? 0,
-          display_name: profile?.display_name ?? 'Игрок',
-          role: profile?.role ?? 'student',
+          display_name: profile?.display_name ?? "Игрок",
+          role: profile?.role ?? "student",
         });
       }
       setIsLoading(false);
@@ -43,13 +42,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Слушаем изменения сессии
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      // 'event' is required by the callback type but not used here
+      void event;
       if (session?.user) {
         const profile = session.user.user_metadata as any;
         setUser({
           id: session.user.id,
           telegram_id: profile?.telegram_id ?? 0,
-          display_name: profile?.display_name ?? 'Игрок',
-          role: profile?.role ?? 'student',
+          display_name: profile?.display_name ?? "Игрок",
+          role: profile?.role ?? "student",
         });
       } else {
         setUser(null);
@@ -64,7 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: result.user.id,
       telegram_id: result.user.telegram_id,
       display_name: result.user.display_name,
-      role: (result.user.role === 'teacher' ? 'teacher' : 'student') as 'student' | 'teacher',
+      role: (result.user.role === "teacher" ? "teacher" : "student") as
+        "student" | "teacher",
     });
   };
 
@@ -73,17 +75,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
-  const isTeacher = user?.role === 'teacher';
+  const isTeacher = user?.role === "teacher";
 
   return React.createElement(
     AuthContext.Provider,
     { value: { user, isLoading, signIn, signOut, isTeacher } },
-    children
+    children,
   );
 }
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }
