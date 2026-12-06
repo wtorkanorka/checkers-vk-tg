@@ -20,7 +20,7 @@ interface LogPanelProps {
   maxVisible?: number;
 }
 
-export function LogPanel({ visible = import.meta.env.DEV, maxVisible = 200 }: LogPanelProps) {
+export function LogPanel({ visible = true, maxVisible = 200 }: LogPanelProps) {
   const [entries, setEntries] = useState<LogEntry[]>(logger.getEntries());
   const [expanded, setExpanded] = useState(visible);
   const [tab, setTab] = useState<'all' | 'errors'>('all');

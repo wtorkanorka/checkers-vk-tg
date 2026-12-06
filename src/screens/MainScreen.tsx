@@ -2,26 +2,32 @@ import { useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
+import { useLogger } from '../hooks/useLogger';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 
 export default function MainScreen() {
   const { user, isLoading, isTeacher, signIn } = useAuth();
   const { show } = useToast();
+  const { log, error } = useLogger();
   const navigate = useNavigate();
 
+  log('MainScreen: mounted');
+
   useEffect(() => {
+    log('MainScreen: initializing Telegram WebApp');
     webApp.init();
     webApp.showBackButton(false);
 
     // Авторизация через Telegram initData
     const initData = webApp.getInitData();
     if (initData && !user) {
+      log('MainScreen: Telegram initData found, attempting signIn');
       signIn(initData).catch((err) => {
-        console.error('[MainScreen] Auth error:', err);
+        error('MainScreen: Auth error', err instanceof Error ? err.stack : String(err));
         show('Ошибка авторизации. Попробуйте ещё раз.', 'error');
       });
     }
-  }, [user, signIn, show]);
+  }, [user, signIn, show, log, error]);
 
   if (isLoading) {
     return (
@@ -31,12 +37,30 @@ export default function MainScreen() {
     );
   }
 
-  const handlePlay = useCallback(() => navigate('/levels'), [navigate]);
-  const handleRules = useCallback(() => navigate('/rules'), [navigate]);
-  const handlePuzzles = useCallback(() => navigate('/puzzles'), [navigate]);
-  const handleStats = useCallback(() => navigate('/stats'), [navigate]);
-  const handleRating = useCallback(() => navigate('/rating'), [navigate]);
-  const handleReport = useCallback(() => navigate('/report'), [navigate]);
+  const handlePlay = useCallback(() => {
+    log('MainScreen: navigate to /levels');
+    navigate('/levels');
+  }, [navigate, log]);
+  const handleRules = useCallback(() => {
+    log('MainScreen: navigate to /rules');
+    navigate('/rules');
+  }, [navigate, log]);
+  const handlePuzzles = useCallback(() => {
+    log('MainScreen: navigate to /puzzles');
+    navigate('/puzzles');
+  }, [navigate, log]);
+  const handleStats = useCallback(() => {
+    log('MainScreen: navigate to /stats');
+    navigate('/stats');
+  }, [navigate, log]);
+  const handleRating = useCallback(() => {
+    log('MainScreen: navigate to /rating');
+    navigate('/rating');
+  }, [navigate, log]);
+  const handleReport = useCallback(() => {
+    log('MainScreen: navigate to /report');
+    navigate('/report');
+  }, [navigate, log]);
 
   return (
     <div

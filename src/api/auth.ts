@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { logger } from '../utils/logger';
 
 export type TelegramUser = {
   id: number;
@@ -27,6 +28,7 @@ export type AuthResult = {
  * чтобы установить сессию (и auth.uid() заработал для RLS).
  */
 export async function signInWithTelegram(initData: string): Promise<AuthResult> {
+  logger.log('Auth API: signInWithTelegram called');
   const response = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/auth`,
     {
@@ -42,10 +44,13 @@ export async function signInWithTelegram(initData: string): Promise<AuthResult> 
 
   if (!response.ok) {
     const errorBody = await response.text();
-    throw new Error(`Auth failed: ${response.status} ${errorBody}`);
+    const err = new Error(`Auth failed: ${response.status} ${errorBody}`);
+    logger.error('Auth API: signIn failed', err.stack);
+    throw err;
   }
 
   const data: AuthResult = await response.json();
+  logger.log('Auth API: signIn succeeded', { userId: data.user.id, role: data.user.role });
 
   // Устанавливаем сессию Supabase, чтобы auth.uid() работал в RLS
   const { error } = await supabase.auth.signInWithPassword({
@@ -53,7 +58,10 @@ export async function signInWithTelegram(initData: string): Promise<AuthResult> 
     password: data.password,
   });
 
-  if (error) throw error;
+  if (error) {
+    logger.error('Auth API: signInWithPassword failed', error.stack);
+    throw error;
+  }
 
   return data;
 }

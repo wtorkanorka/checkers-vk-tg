@@ -2,6 +2,7 @@ import type { Board, Cell, Color } from './board';
 import type { Move } from './rules';
 import { initialBoard, toCoords } from './board';
 import { isGameOver } from './rules';
+import { logger } from '../utils/logger';
 
 export type GameStatus = 'in_progress' | 'white_wins' | 'black_wins' | 'draw';
 
@@ -16,6 +17,7 @@ export interface GameState {
 }
 
 export function createGameState(): GameState {
+  logger.log('GameState: new game created');
   return {
     board: initialBoard(),
     sideToMove: 'white',
@@ -40,12 +42,16 @@ export function applyMove(state: GameState, move: Move): GameState {
   const { board, sideToMove } = state;
   const movingCell = board[move.from - 1];
   if (!movingCell || movingCell.color !== sideToMove) {
-    throw new Error('Invalid move: no piece at source or wrong side');
+    const err = new Error('Invalid move: no piece at source or wrong side');
+    logger.warn('GameState: invalid move', { from: move.from, to: move.to, sideToMove });
+    throw err;
   }
 
   const targetCell = board[move.to - 1];
   if (targetCell) {
-    throw new Error('Invalid move: target field is not empty');
+    const err = new Error('Invalid move: target field is not empty');
+    logger.warn('GameState: invalid move', { from: move.from, to: move.to, reason: 'target not empty' });
+    throw err;
   }
 
   const nextBoard: Board = [...board];

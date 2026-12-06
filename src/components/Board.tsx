@@ -1,6 +1,7 @@
 import type { Board, Cell } from "../game/board";
 import type { Move } from "../game/rules";
 import Square from "./Square";
+import { useLogger } from "../hooks/useLogger";
 
 type BoardProps = {
   board: Board;
@@ -19,6 +20,7 @@ export default function Board({
   size = 400,
   // showNumbers = false,
 }: BoardProps) {
+  const { log } = useLogger();
   const cellSize = size / 8;
 
   // Построить сетку 8x8: только тёмные поля имеют шашки
@@ -35,6 +37,8 @@ export default function Board({
       }
     }
   }
+
+  log('Board: rendered', { boardSize: board.length, gridSize: grid.length });
 
   return (
     <div
@@ -68,7 +72,10 @@ export default function Board({
             cell={cell}
             selected={selected}
             highlighted={highlighted}
-            onClick={onSquareClick}
+            onClick={() => {
+              log('Board: cell clicked', { field });
+              onSquareClick(field);
+            }}
             size={cellSize}
           />
         );

@@ -1,8 +1,9 @@
-import * as React from "react";
-import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useState } from "react";
-import { supabase } from "../api/supabaseClient";
-import { signInWithTelegram } from "../api/auth";
+import * as React from 'react';
+import type { ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { supabase } from '../api/supabaseClient';
+import { signInWithTelegram } from '../api/auth';
+import { logger } from '../utils/logger';
 
 export type AppUser = {
   id: string;
@@ -26,6 +27,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    logger.log('Auth: mounting, checking existing session');
+
     // Проверяем Existing сессию при монтировании
     supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user) {
@@ -36,6 +39,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           display_name: profile?.display_name ?? "Игрок",
           role: profile?.role ?? "student",
         });
+        logger.log('Auth: existing session restored', { userId: data.session.user.id });
+      } else {
+        logger.log('Auth: no existing session');
       }
       setIsLoading(false);
     });
@@ -52,14 +58,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           display_name: profile?.display_name ?? "Игрок",
           role: profile?.role ?? "student",
         });
+        logger.log('Auth: session changed', { event, userId: session.user.id });
       } else {
         setUser(null);
+        logger.log('Auth: session cleared');
       }
     });
     return () => sub?.subscription.unsubscribe();
   }, []);
 
   const signIn = async (initData: string) => {
+    logger.log('Auth: signIn initiated');
     const result = await signInWithTelegram(initData);
     setUser({
       id: result.user.id,
@@ -68,11 +77,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: (result.user.role === "teacher" ? "teacher" : "student") as
         "student" | "teacher",
     });
+    logger.log('Auth: signIn success', { userId: result.user.id, role: result.user.role });
   };
 
   const signOut = async () => {
+    logger.log('Auth: signOut initiated');
     await supabase.auth.signOut();
     setUser(null);
+    logger.log('Auth: signOut success');
   };
 
   const isTeacher = user?.role === "teacher";

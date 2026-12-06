@@ -2,6 +2,7 @@ import { useEffect, useCallback, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGame } from "../hooks/useGame";
 import { useToast } from "../hooks/useToast";
+import { useLogger } from "../hooks/useLogger";
 import { webApp, getSafeAreaCss } from "../telegram/webApp";
 import Board from "../components/Board";
 import GameResult from "../components/GameResult";
@@ -21,16 +22,20 @@ export default function GameScreen() {
     finishGame,
   } = useGame();
   const { show } = useToast();
+  const { log, error } = useLogger();
   const navigate = useNavigate();
 
   const startTimeRef = useRef<number>(performance.now());
   const [showResult, setShowResult] = useState(false);
   const [started, setStarted] = useState(false);
 
+  log('GameScreen: mounted');
+
   useEffect(() => {
+    log('GameScreen: initializing Telegram WebApp');
     webApp.init();
     webApp.showBackButton(true, () => navigate("/"));
-  }, [navigate]);
+  }, [navigate, log]);
 
   // Автозапуск партии при монтировании, если ещё нет активной
   useEffect(() => {
@@ -39,9 +44,15 @@ export default function GameScreen() {
       state.status === "in_progress" &&
       state.history.length === 0
     ) {
-      startGame(level).then(() => setStarted(true));
+      log('GameScreen: autostarting new game');
+      startGame(level).then(() => {
+        setStarted(true);
+        log('GameScreen: game started');
+      }).catch((err) => {
+        error('GameScreen: autostart failed', err instanceof Error ? err.stack : String(err));
+      });
     }
-  }, [started, startGame, level, state.status, state.history.length]);
+  }, [started, startGame, level, state.status, state.history.length, log, error]);
 
   // Если игра окончена — сохранить результат и показать экран окончания
   useEffect(() => {
@@ -52,8 +63,9 @@ export default function GameScreen() {
           : state.status === "black_wins"
             ? "loss"
             : "draw";
+      log('GameScreen: game finished', { result, moves: state.moveNumber });
       finishGame(result).catch((err) => {
-        console.error("[GameScreen] Finish game error:", err);
+        error('GameScreen: finish game error', err instanceof Error ? err.stack : String(err));
         show(
           "Не удалось сохранить результат. Данные в офлайн-очереди.",
           "error",
@@ -61,56 +73,57 @@ export default function GameScreen() {
       });
       setShowResult(true);
     }
-  }, [state.status, showResult, finishGame, show]);
+  }, [state.status, showResult, finishGame, show, log, error]);
 
   const handleSquareClick = useCallback(
     (field: number) => {
+      log('GameScreen: square clicked', { field });
       selectField(field);
     },
-    [selectField],
+    [selectField, log],
   );
 
   const handleHint = useCallback(() => {
+    log('GameScreen: hint requested');
     const hint = getHint();
     if (hint) {
       selectField(hint.from);
     }
-  }, [getHint, selectField]);
+  }, [getHint, selectField, log]);
 
   const handleSurrender = useCallback(async () => {
     try {
+      log('GameScreen: surrender initiated');
       await surrender();
+      log('GameScreen: surrender succeeded');
     } catch (err) {
-      console.error("[GameScreen] Surrender error:", err);
+      error('GameScreen: surrender error', err instanceof Error ? err.stack : String(err));
       show("Не удалось сдаться. Попробуйте ещё раз.", "error");
     }
-  }, [surrender, show]);
+  }, [surrender, show, log, error]);
 
   const handlePlayAgain = useCallback(async () => {
     setShowResult(false);
     try {
+      log('GameScreen: play again initiated');
       await startGame(level);
+      log('GameScreen: new game started');
     } catch (err) {
-      console.error("[GameScreen] Start game error:", err);
+      error('GameScreen: start game error', err instanceof Error ? err.stack : String(err));
       show("Не удалось начать новую игру.", "error");
     }
-  }, [startGame, level, show]);
+  }, [startGame, level, show, log, error]);
 
   const handleMenu = useCallback(() => {
+    log('GameScreen: navigate to menu');
     setShowResult(false);
     navigate("/");
-  }, [navigate]);
+  }, [navigate, log]);
 
   const sideText =
     state.sideToMove === "white"
       ? "Ваш ход (белые)"
       : "Ход компьютера (чёрные)";
-
-  // const resultLabels: Record<"win" | "loss" | "draw", string> = {
-  //   win: "Победа!",
-  //   loss: "Поражение",
-  //   draw: "Ничья",
-  // };
 
   return (
     <div
