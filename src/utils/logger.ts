@@ -1,4 +1,4 @@
-export type LogLevel = 'log' | 'info' | 'warn' | 'error';
+export type LogLevel = "log" | "info" | "warn" | "error";
 
 export interface LogSource {
   file: string;
@@ -17,26 +17,34 @@ export interface LogEntry {
 
 type LogListener = (entry: LogEntry) => void;
 
-const LOG_FILES = ['logger.ts', 'useLogger.ts', 'ErrorBoundary.tsx'];
+const LOG_FILES = ["logger.ts", "useLogger.ts", "ErrorBoundary.tsx"];
+
+// Сохраняем оригинальные методы консоли, чтобы не вызывать бесконечную рекурсию
+const originalConsole = {
+  log: console.log.bind(console),
+  info: console.info.bind(console),
+  warn: console.warn.bind(console),
+  error: console.error.bind(console),
+};
 
 /** Пытается извлечь файл:строку из первого фрейма стека, который не принадлежит самому логгеру. */
 function extractSource(stack: string): LogSource | undefined {
-  const lines = stack.split('\n');
+  const lines = stack.split("\n");
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].trim();
-    // Примеры форматов:
-    //   at Logger.log (http://localhost:5173/src/utils/logger.ts:25:11)
-    //   at http://localhost:5173/src/screens/GameScreen.tsx:25:15
-    //   at useLogger.log (webpack-internal:///./src/hooks/useLogger.ts:12:20)
     const match = line.match(/\(?([^\s)]+):(\d+):(\d+)\)?\s*$/);
     if (!match) continue;
     const file = match[1];
     const lineNum = parseInt(match[2], 10);
     const column = parseInt(match[3], 10);
-    const fileName = file.split('/').pop()?.split('\\').pop() || file;
+    const fileName = file.split("/").pop()?.split("\\").pop() || file;
     if (LOG_FILES.some((f) => fileName.includes(f))) continue;
-    if (fileName.includes('node_modules')) continue;
-    return { file, line: lineNum, column: Number.isNaN(column) ? undefined : column };
+    if (fileName.includes("node_modules")) continue;
+    return {
+      file,
+      line: lineNum,
+      column: Number.isNaN(column) ? undefined : column,
+    };
   }
   return undefined;
 }
@@ -45,6 +53,9 @@ class Logger {
   private entries: LogEntry[] = [];
   private listeners: Set<LogListener> = new Set();
   private readonly maxEntries = 500;
+
+  // Флаг защиты от рекурсии
+  private isLogging = false;
 
   subscribe(listener: LogListener) {
     this.listeners.add(listener);
@@ -58,54 +69,61 @@ class Logger {
   }
 
   private add(level: LogLevel, message: string, stack?: string) {
-    const source = stack ? extractSource(stack) : undefined;
-    const entry: LogEntry = {
-      id: crypto.randomUUID(),
-      level,
-      message: String(message),
-      stack,
-      source,
-      timestamp: Date.now(),
-    };
-    this.entries.push(entry);
-    if (this.entries.length > this.maxEntries) {
-      this.entries.shift();
+    if (this.isLogging) return;
+    this.isLogging = true;
+
+    try {
+      const source = stack ? extractSource(stack) : undefined;
+      const entry: LogEntry = {
+        id: crypto.randomUUID(),
+        level,
+        message: String(message),
+        stack,
+        source,
+        timestamp: Date.now(),
+      };
+      this.entries.push(entry);
+      if (this.entries.length > this.maxEntries) {
+        this.entries.shift();
+      }
+      this.listeners.forEach((listener) => listener(entry));
+    } finally {
+      this.isLogging = false;
     }
-    this.listeners.forEach((listener) => listener(entry));
   }
 
   log(message: unknown, ...optionalParams: unknown[]) {
     const stack = new Error().stack;
-    this.add('log', String(message), stack);
-    console.log(message, ...optionalParams);
+    this.add("log", String(message), stack);
+    originalConsole.log(message, ...optionalParams); // Используем оригинал
   }
 
   info(message: unknown, ...optionalParams: unknown[]) {
     const stack = new Error().stack;
-    this.add('info', String(message), stack);
-    console.info(message, ...optionalParams);
+    this.add("info", String(message), stack);
+    originalConsole.info(message, ...optionalParams); // Используем оригинал
   }
 
   warn(message: unknown, ...optionalParams: unknown[]) {
     const stack = new Error().stack;
-    this.add('warn', String(message), stack);
-    console.warn(message, ...optionalParams);
+    this.add("warn", String(message), stack);
+    originalConsole.warn(message, ...optionalParams); // Используем оригинал
   }
 
   error(message: unknown, ...optionalParams: unknown[]) {
     const stack = new Error().stack;
-    this.add('error', String(message), stack);
-    console.error(message, ...optionalParams);
+    this.add("error", String(message), stack);
+    originalConsole.error(message, ...optionalParams); // Используем оригинал
   }
 
-  /** Перехватывает неотловленные ошибки и rejecting промисы, чтобы они popsали в панель логов. */
+  /** Перехватывает неотловленные ошибки и rejecting промисы, чтобы они попадали в панель логов. */
   captureGlobalErrors() {
     const originalOnError = window.onerror;
     window.onerror = (message, source, lineno, colno, error) => {
       const errStack = error?.stack;
       this.error(
         `Uncaught error: ${message}\n${source}:${lineno}:${colno}`,
-        errStack
+        errStack,
       );
       originalOnError?.call(window, message, source, lineno, colno, error);
       return false;
@@ -121,4 +139,3 @@ class Logger {
 }
 
 export const logger = new Logger();
-
