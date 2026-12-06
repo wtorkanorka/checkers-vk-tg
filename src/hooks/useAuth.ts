@@ -18,6 +18,7 @@ type AuthContextType = {
   signIn: (initData: string) => Promise<void>;
   signOut: () => Promise<void>;
   isTeacher: boolean;
+  authError: string | null;
 };
 
 const AuthContext = createContext<AuthContextType | null>(undefined as any);
@@ -25,6 +26,7 @@ const AuthContext = createContext<AuthContextType | null>(undefined as any);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     logger.log('Auth: mounting, checking existing session');
@@ -78,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (initData: string) => {
     logger.log('Auth: signIn initiated');
+    setAuthError(null);
     try {
       const result = await signInWithTelegram(initData);
       setUser({
@@ -89,8 +92,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       logger.log('Auth: signIn success', { userId: result.user.id, role: result.user.role });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       logger.error('Auth: signIn failed', err instanceof Error ? err.stack : String(err));
-      throw err;
+      setAuthError(msg);
     }
   };
 
@@ -115,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return React.createElement(
     AuthContext.Provider,
-    { value: { user, isLoading, signIn, signOut, isTeacher } },
+    { value: { user, isLoading, signIn, signOut, isTeacher, authError } },
     children,
   );
 }
