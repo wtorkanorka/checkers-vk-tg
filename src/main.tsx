@@ -7,8 +7,20 @@ import { logger } from './utils/logger';
 
 logger.log('=== Application starting ===');
 
-// Перехватываем неотловленные ошибки и rejecting промисы, чтобы они попадали в панель логов на экране
+// Перехватываем неотловленные ошибки и rejecting промисы
 logger.captureGlobalErrors();
+
+// Перехватываем все console.error / console.warn, чтобы они тоже попадали в панель логов
+const originalConsoleError = console.error.bind(console);
+const originalConsoleWarn = console.warn.bind(console);
+console.error = (...args: unknown[]) => {
+  logger.error('Console error', args.map((a) => String(a)).join(' '));
+  originalConsoleError(...args);
+};
+console.warn = (...args: unknown[]) => {
+  logger.warn('Console warn', args.map((a) => String(a)).join(' '));
+  originalConsoleWarn(...args);
+};
 
 const container = document.getElementById('root');
 if (!container) {
@@ -21,7 +33,7 @@ const root = createRoot(container);
 try {
   root.render(
     <>
-      <ErrorBoundary fallback={<div id="error-root" />}>
+      <ErrorBoundary>
         <App />
       </ErrorBoundary>
       <LogPanel />
@@ -30,6 +42,5 @@ try {
   logger.log('Application mounted successfully');
 } catch (err) {
   logger.error('Failed to mount application', err instanceof Error ? err.stack : undefined);
-  // Рендерим только панель логов, чтобы пользователь увидел ошибку
   root.render(<LogPanel />);
 }

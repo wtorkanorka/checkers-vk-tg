@@ -29,6 +29,15 @@ export type AuthResult = {
  */
 export async function signInWithTelegram(initData: string): Promise<AuthResult> {
   logger.log('Auth API: signInWithTelegram called');
+
+  if (!supabase) {
+    const err = new Error(
+      'Supabase не настроен: добавьте VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY в .env',
+    );
+    logger.error('Auth API: supabase not configured', err.stack);
+    throw err;
+  }
+
   const response = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/auth`,
     {

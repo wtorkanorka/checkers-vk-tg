@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../api/supabaseClient';
+import { supabase, hasSupabaseConfig } from '../api/supabaseClient';
+import { logger } from '../utils/logger';
 
 export type Stats = {
   totalGames: number;
@@ -19,6 +20,14 @@ export function useStats() {
 
     async function fetchStats() {
       try {
+        logger.log('Stats: fetching stats');
+
+        if (!hasSupabaseConfig || !supabase) {
+          logger.warn('Stats: supabase not configured');
+          setLoading(false);
+          return;
+        }
+
         const {
           data: { user },
         } = await supabase.auth.getUser();

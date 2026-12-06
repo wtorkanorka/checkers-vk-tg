@@ -3,23 +3,19 @@ import type { Cell } from "../game/board";
 type PieceProps = {
   cell: Cell;
   selected?: boolean;
-  size?: number;
 };
 
 export default function Piece({
   cell,
   selected = false,
-  size = 40,
 }: PieceProps) {
   const isKing = cell?.king;
   const color = cell?.color;
 
   return (
     <div
-      className="relative flex items-center justify-center"
+      className="relative flex items-center justify-center w-full h-full max-w-[80%] max-h-[80%] mx-auto"
       style={{
-        width: size,
-        height: size,
         backgroundColor: color === "white" ? "#ffffff" : "#1a1a1a",
         border: `2px solid ${color === "white" ? "#cccccc" : "#000000"}`,
         borderRadius: "50%",

@@ -31,14 +31,14 @@ export default function StatsScreen() {
 
   return (
     <div
-      className="min-h-screen p-4"
+      className="min-h-screen p-4 sm:p-6"
       style={{
         backgroundColor: 'var(--tg-theme-bg-color, #ffffff)',
         color: 'var(--tg-theme-text-color, #000000)',
         padding: getSafeAreaCss(),
       }}
     >
-      <div className="max-w-md mx-auto">
+      <div className="w-full max-w-md sm:max-w-lg lg:max-w-xl mx-auto">
         <h1 className="text-xl font-bold mb-6">Моя статистика</h1>
 
         {error && (

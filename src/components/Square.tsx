@@ -6,7 +6,6 @@ type SquareProps = {
   selected: boolean;
   highlighted: boolean;
   onClick: (field: number) => void;
-  size?: number;
 };
 
 export default function Square({
@@ -15,7 +14,6 @@ export default function Square({
   selected,
   highlighted,
   onClick,
-  size = 60,
 }: SquareProps) {
   const isDark =
     Math.floor((field - 1) / 4) % 2 === 0
@@ -25,10 +23,8 @@ export default function Square({
   return (
     <button
       onClick={() => onClick(field)}
-      className="flex items-center justify-center p-0 outline-none transition-colors"
+      className="w-full h-full aspect-square flex items-center justify-center p-0 outline-none transition-colors"
       style={{
-        width: size,
-        height: size,
         backgroundColor: highlighted
           ? '#4ade80'
           : selected
@@ -38,7 +34,7 @@ export default function Square({
               : '#e8f0fe',
       }}
     >
-      {cell && <Piece cell={cell} selected={selected} size={size * 0.7} />}
+      {cell && <Piece cell={cell} selected={selected} />}
     </button>
   );
 }

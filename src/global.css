@@ -1,6 +1,21 @@
 @import "tailwindcss";
 /* @tailwind utilities; */
 
+html,
+body {
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  background-color: var(--darkblue);
+  min-height: 100vh;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 :root {
   --darkblue: #071c38;
   --blue: #103058;
@@ -10,8 +25,4 @@
   --white: #fff;
   --red: #ff0000;
   --gray: oklch(70.7% 0.022 261.325);
-}
-
-body {
-  background-color: var(--darkblue);
 }

@@ -29,6 +29,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     logger.log('Auth: mounting, checking existing session');
 
+    if (!supabase) {
+      logger.warn('Auth: supabase not configured, skipping session check');
+      setIsLoading(false);
+      return;
+    }
+
     // Проверяем Existing сессию при монтировании
     supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user) {
@@ -43,6 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         logger.log('Auth: no existing session');
       }
+      setIsLoading(false);
+    }).catch((err) => {
+      logger.error('Auth: getSession failed', err instanceof Error ? err.stack : String(err));
       setIsLoading(false);
     });
 
@@ -69,22 +78,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (initData: string) => {
     logger.log('Auth: signIn initiated');
-    const result = await signInWithTelegram(initData);
-    setUser({
-      id: result.user.id,
-      telegram_id: result.user.telegram_id,
-      display_name: result.user.display_name,
-      role: (result.user.role === "teacher" ? "teacher" : "student") as
-        "student" | "teacher",
-    });
-    logger.log('Auth: signIn success', { userId: result.user.id, role: result.user.role });
+    try {
+      const result = await signInWithTelegram(initData);
+      setUser({
+        id: result.user.id,
+        telegram_id: result.user.telegram_id,
+        display_name: result.user.display_name,
+        role: (result.user.role === "teacher" ? "teacher" : "student") as
+          "student" | "teacher",
+      });
+      logger.log('Auth: signIn success', { userId: result.user.id, role: result.user.role });
+    } catch (err) {
+      logger.error('Auth: signIn failed', err instanceof Error ? err.stack : String(err));
+      throw err;
+    }
   };
 
   const signOut = async () => {
     logger.log('Auth: signOut initiated');
-    await supabase.auth.signOut();
-    setUser(null);
-    logger.log('Auth: signOut success');
+    if (!supabase) {
+      logger.warn('Auth: signOut skipped — supabase not configured');
+      setUser(null);
+      return;
+    }
+    try {
+      await supabase.auth.signOut();
+      setUser(null);
+      logger.log('Auth: signOut success');
+    } catch (err) {
+      logger.error('Auth: signOut failed', err instanceof Error ? err.stack : String(err));
+      throw err;
+    }
   };
 
   const isTeacher = user?.role === "teacher";

@@ -95,14 +95,14 @@ export default function PuzzlesScreen() {
 
   return (
     <div
-      className="min-h-screen p-4"
+      className="min-h-screen p-4 sm:p-6"
       style={{
         backgroundColor: 'var(--tg-theme-bg-color, #ffffff)',
         color: 'var(--tg-theme-text-color, #000000)',
         padding: getSafeAreaCss(),
       }}
     >
-      <div className="max-w-md mx-auto">
+      <div className="w-full max-w-md sm:max-w-lg lg:max-w-xl mx-auto">
         <h1 className="text-xl font-bold mb-6">Задачи</h1>
         <div className="mb-4 text-sm">Задача {currentIndex + 1} из {puzzles.length}</div>
 
@@ -110,15 +110,14 @@ export default function PuzzlesScreen() {
           <p className="text-sm text-gray-600 mb-4">{puzzle.hint}</p>
 
           <div
-            className="grid grid-cols-4 gap-1"
-            style={{ width: 200, height: 200, margin: '0 auto' }}
+            className="grid grid-cols-4 gap-1 w-full max-w-xs sm:max-w-sm md:max-w-md aspect-square mx-auto"
           >
             {board.map((cell, idx) => {
               const field = idx + 1;
               const row = Math.floor((field - 1) / 4);
               const col = (field - 1) % 4;
               const isDark = row % 2 === 0 ? col % 2 === 0 : col % 2 === 1;
-              if (!isDark) return <div key={field} />;
+              if (!isDark) return <div key={field} className="w-full h-full aspect-square" />;
 
               const selected = selectedField === field;
               const highlighted = highlightMoves.some(
@@ -129,10 +128,8 @@ export default function PuzzlesScreen() {
                 <button
                   key={field}
                   onClick={() => handleSquareClick(field)}
-                  className="flex items-center justify-center p-0 outline-none"
+                  className="w-full h-full aspect-square flex items-center justify-center p-0 outline-none"
                   style={{
-                    width: 50,
-                    height: 50,
                     backgroundColor: highlighted
                       ? '#4ade80'
                       : selected

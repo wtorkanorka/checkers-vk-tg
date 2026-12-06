@@ -1,4 +1,5 @@
-import { supabase } from './supabaseClient';
+import { supabase, hasSupabaseConfig } from './supabaseClient';
+import { logger } from '../utils/logger';
 
 export type GameResult = 'win' | 'loss' | 'draw';
 export type GameLevel = 2 | 4 | 6;
@@ -13,6 +14,16 @@ export type MoveRecord = {
 
 /** Создаёт новую партию (статус in_progress). */
 export async function createGame(level: GameLevel) {
+  logger.log('Games API: createGame called', { level });
+
+  if (!hasSupabaseConfig || !supabase) {
+    const err = new Error(
+      'Supabase не настроен: добавьте VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY в .env',
+    );
+    logger.error('Games API: supabase not configured', err.stack);
+    throw err;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -40,6 +51,16 @@ export async function finishGame(
   durationSec: number,
   moves: MoveRecord[],
 ) {
+  logger.log('Games API: finishGame called', { gameId, result, movesCount });
+
+  if (!hasSupabaseConfig || !supabase) {
+    const err = new Error(
+      'Supabase не настроен: добавьте VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY в .env',
+    );
+    logger.error('Games API: supabase not configured', err.stack);
+    throw err;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

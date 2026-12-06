@@ -8,7 +8,6 @@ type BoardProps = {
   selectedField: number | null;
   highlightMoves: Move[];
   onSquareClick: (field: number) => void;
-  size?: number;
   showNumbers?: boolean;
 };
 
@@ -17,11 +16,9 @@ export default function Board({
   selectedField,
   highlightMoves,
   onSquareClick,
-  size = 400,
   // showNumbers = false,
 }: BoardProps) {
   const { log } = useLogger();
-  const cellSize = size / 8;
 
   // Построить сетку 8x8: только тёмные поля имеют шашки
   const grid: { field: number; cell: Cell | null }[] = [];
@@ -42,10 +39,8 @@ export default function Board({
 
   return (
     <div
-      className="grid grid-cols-8 gap-0"
+      className="grid grid-cols-8 gap-0 w-full max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg aspect-square mx-auto"
       style={{
-        width: size,
-        height: size,
         border: "2px solid #333",
         borderRadius: "4px",
       }}
@@ -55,7 +50,7 @@ export default function Board({
           return (
             <div
               key={`empty-${field}`}
-              style={{ width: cellSize, height: cellSize }}
+              className="w-full h-full aspect-square"
             />
           );
         }
@@ -76,7 +71,6 @@ export default function Board({
               log('Board: cell clicked', { field });
               onSquareClick(field);
             }}
-            size={cellSize}
           />
         );
       })}

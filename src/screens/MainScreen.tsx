@@ -64,14 +64,14 @@ export default function MainScreen() {
 
   return (
     <div
-      className="min-h-screen p-4"
+      className="min-h-screen p-4 sm:p-6"
       style={{
         backgroundColor: 'var(--tg-theme-bg-color, #ffffff)',
         color: 'var(--tg-theme-text-color, #000000)',
         padding: getSafeAreaCss(),
       }}
     >
-      <div className="max-w-md mx-auto">
+      <div className="w-full max-w-md sm:max-w-lg lg:max-w-xl mx-auto">
         <h1 className="text-2xl font-bold mb-6 text-center">Русские шашки</h1>
 
         {user && (
@@ -101,7 +101,7 @@ export default function MainScreen() {
         </button>
 
         {isTeacher && (
-          <button onClick={handleReport} className="w-full py-3 mb-3 border border-gray-300 rounded font-medium">
+          <button onClick={handleReport} className="w-full py-3 border border-gray-300 rounded font-medium">
             Отчёт по группе
           </button>
         )}

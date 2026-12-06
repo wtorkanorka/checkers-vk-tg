@@ -4,24 +4,23 @@ import { logger } from '../utils/logger';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-if (!supabaseUrl || !supabaseAnonKey) {
+export const hasSupabaseConfig = Boolean(supabaseUrl && supabaseAnonKey);
+
+if (!hasSupabaseConfig) {
   logger.warn(
-    'Supabase env vars are missing. App will run without database connection. ' +
-      'Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env',
+    'Supabase env vars are missing (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY). ' +
+      'App will run without database connection. Add them to .env',
   );
 }
 
-// Создаём клиент даже без env, чтобы приложение не упало при импорте.
-// Все реальные запросы к БД упадют с сетевой ошибкой, которую мы перехватим в панель логов.
-export const supabase: SupabaseClient = createClient(
-  supabaseUrl ?? '',
-  supabaseAnonKey ?? '',
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-    },
-  },
-);
+// Создаём клиент только если есть конфиг, иначе null — чтобы приложение не упало при импорте.
+export const supabase: SupabaseClient | null = hasSupabaseConfig
+  ? createClient(supabaseUrl!, supabaseAnonKey!, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    })
+  : null;
 
 export default supabase;
