@@ -16,13 +16,12 @@ const LEVEL_LABELS: Record<LogLevel, string> = {
 };
 
 interface LogPanelProps {
-  visible?: boolean;
   maxVisible?: number;
 }
 
-export function LogPanel({ visible = true, maxVisible = 200 }: LogPanelProps) {
+export function LogPanel({ maxVisible = 200 }: LogPanelProps) {
   const [entries, setEntries] = useState<LogEntry[]>(logger.getEntries());
-  const [expanded, setExpanded] = useState(visible);
+  const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<'all' | 'errors'>('all');
   const [filter, setFilter] = useState('');
 
@@ -52,16 +51,15 @@ export function LogPanel({ visible = true, maxVisible = 200 }: LogPanelProps) {
 
   return (
     <>
-      {!expanded && (
-        <button
-          onClick={toggle}
-          aria-label="Развернуть панель логов"
-          className="fixed right-4 bottom-4 z-[100000] flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-900/90 border border-blue-500 text-blue-100 text-xs shadow-xl hover:bg-blue-800 transition"
-        >
-          <span>🪵</span>
-          <span>Логи</span>
-        </button>
-      )}
+      {/* Кнопка всегда видна в правом нижнем углу */}
+      <button
+        onClick={toggle}
+        aria-label={expanded ? 'Свернуть панель логов' : 'Развернуть панель логов'}
+        className="fixed right-4 bottom-4 z-[100000] flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-900/90 border border-blue-500 text-blue-100 text-xs shadow-xl hover:bg-blue-800 transition"
+      >
+        <span>🪵</span>
+        <span>{expanded ? 'Скрыть логи' : 'Логи'}</span>
+      </button>
 
       {expanded && (
         <div
