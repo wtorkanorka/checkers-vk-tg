@@ -1,4 +1,6 @@
-import { createContext, useContext, useCallback, useState, useEffect, type ReactNode } from 'react';
+import * as React from 'react';
+import type { ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState } from 'react';
 
 type ToastType = 'success' | 'error' | 'info';
 
@@ -38,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value: ToastContextType = { show, hide, toasts };
 
-  return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;
+  return React.createElement(ToastContext.Provider, { value }, children);
 }
 
 export function useToast() {
