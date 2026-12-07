@@ -38,6 +38,24 @@ export async function signInWithTelegram(initData: string): Promise<AuthResult> 
     throw err;
   }
 
+  // 1. Если сессия уже активна — не логинимся повторно
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (sessionData.session) {
+    logger.log('Auth API: existing session found, skipping signIn');
+    const profile = sessionData.session.user.user_metadata as any;
+    return {
+      email: sessionData.session.user.email ?? '',
+      password: '',
+      user: {
+        id: sessionData.session.user.id,
+        telegram_id: profile?.telegram_id ?? 0,
+        display_name: profile?.display_name ?? 'Игрок',
+        role: profile?.role ?? 'student',
+      },
+    };
+  }
+
+  // 2. Вызываем Edge Function auth для валидации initData и получения временных учётных данных
   const response = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/auth`,
     {
@@ -61,15 +79,17 @@ export async function signInWithTelegram(initData: string): Promise<AuthResult> 
   const data: AuthResult = await response.json();
   logger.log('Auth API: signIn succeeded', { userId: data.user.id, role: data.user.role });
 
-  // Устанавливаем сессию Supabase, чтобы auth.uid() работал в RLS
-  const { error } = await supabase.auth.signInWithPassword({
-    email: data.email,
-    password: data.password,
-  });
+  // 3. Если Edge Function вернула пароль — входим через signInWithPassword
+  if (data.password) {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: data.email,
+      password: data.password,
+    });
 
-  if (error) {
-    logger.error('Auth API: signInWithPassword failed', error.stack);
-    throw error;
+    if (error) {
+      logger.error('Auth API: signInWithPassword failed', error.stack);
+      throw error;
+    }
   }
 
   return data;

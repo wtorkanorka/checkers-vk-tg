@@ -54,12 +54,7 @@ import { logger } from "./utils/logger";
 
 logger.log("=== Application starting ===");
 
-// Перехватываем неотловленные ошибки и rejecting промисы
 logger.captureGlobalErrors();
-
-// ВАЖНО: Мы удалили отсюда переопределение console.error и console.warn.
-// Теперь они безопасно переопределены внутри самого файла utils/logger.ts,
-// что защищает приложение от бесконечной рекурсии (Maximum call stack size exceeded).
 
 const container = document.getElementById("root");
 if (!container) {
