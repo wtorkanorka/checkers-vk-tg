@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { logger, type LogEntry, type LogLevel } from "../utils/logger";
 
 const LEVEL_COLORS: Record<LogLevel, string> = {
@@ -15,40 +15,78 @@ const LEVEL_LABELS: Record<LogLevel, string> = {
   error: "ERROR",
 };
 
+const MAX_STORED_ENTRIES = 500;
+
+function formatTime(ts: number) {
+  const d = new Date(ts);
+  return d.toLocaleTimeString("ru-RU", { hour12: false });
+}
+
+const LogRow = memo(function LogRow({ entry }: { entry: LogEntry }) {
+  return (
+    <div className="flex gap-2 p-1.5 rounded bg-black/30 border border-transparent hover:border-blue-500/40 transition">
+      <span
+        className={`w-16 shrink-0 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${LEVEL_COLORS[entry.level]}`}
+      >
+        {LEVEL_LABELS[entry.level]}
+      </span>
+      <span className="text-[10px] text-gray-500 shrink-0 w-20 truncate">
+        {formatTime(entry.timestamp)}
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-[11px] leading-tight break-words truncate text-gray-200">
+          {entry.message}
+        </p>
+        {entry.source && (
+          <p className="text-[9px] leading-tight break-words truncate text-gray-500 mt-0.5">
+            {entry.source.file.split("/").pop()}:{entry.source.line}
+            {entry.source.column != null ? `:${entry.source.column}` : ""}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+});
+
 interface LogPanelProps {
   maxVisible?: number;
 }
 
 export function LogPanel({ maxVisible = 200 }: LogPanelProps) {
-  const [entries, setEntries] = useState<LogEntry[]>(logger.getEntries());
+  const [entries, setEntries] = useState<LogEntry[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<"all" | "errors">("all");
   const [filter, setFilter] = useState("");
 
+  // Подписка на логгер только пока панель развёрнута:
+  // в свёрнутом виде новые логи не вызывают ререндеров.
   useEffect(() => {
+    if (!expanded) return;
     const unsubscribe = logger.subscribe((entry) => {
-      setEntries((prev) => [entry, ...prev].slice(0, 500));
+      setEntries((prev) => [entry, ...prev].slice(0, MAX_STORED_ENTRIES));
     });
     return unsubscribe;
-  }, []);
+  }, [expanded]);
 
-  const filtered = entries
-    .filter((e) => {
-      if (tab === "errors" && e.level !== "error") return false;
-      if (filter && !e.message.toLowerCase().includes(filter.toLowerCase()))
-        return false;
-      return true;
-    })
-    .slice(0, maxVisible);
+  const { filtered, allCount, errorCount } = useMemo(() => {
+    const needle = filter.toLowerCase();
+    const errors = entries.filter((e) => e.level === "error");
+    const source = tab === "errors" ? errors : entries;
+    const visible = source
+      .filter((e) => !needle || e.message.toLowerCase().includes(needle))
+      .slice(0, maxVisible);
+    return {
+      filtered: visible,
+      allCount: entries.length - errors.length,
+      errorCount: errors.length,
+    };
+  }, [entries, tab, filter, maxVisible]);
 
   const clear = useCallback(() => setEntries([]), []);
-
-  const formatTime = (ts: number) => {
-    const d = new Date(ts);
-    return d.toLocaleTimeString("ru-RU", { hour12: false });
-  };
-
-  const toggle = () => setExpanded((prev) => !prev);
+  const toggle = useCallback(() => {
+    if (!expanded) setEntries(logger.getEntries());
+    setExpanded((prev) => !prev);
+  }, [expanded]);
 
   return (
     <>
@@ -96,7 +134,7 @@ export function LogPanel({ maxVisible = 200 }: LogPanelProps) {
                   : "text-gray-400 hover:text-white hover:bg-white/10"
               }`}
             >
-              Все ({entries.filter((e) => e.level !== "error").length})
+              Все ({allCount})
             </button>
             <button
               onClick={() => setTab("errors")}
@@ -106,7 +144,7 @@ export function LogPanel({ maxVisible = 200 }: LogPanelProps) {
                   : "text-gray-400 hover:text-white hover:bg-white/10"
               }`}
             >
-              Ошибки ({entries.filter((e) => e.level === "error").length})
+              Ошибки ({errorCount})
             </button>
           </div>
 
@@ -126,34 +164,7 @@ export function LogPanel({ maxVisible = 200 }: LogPanelProps) {
                 Записей нет
               </div>
             ) : (
-              filtered.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex gap-2 p-1.5 rounded bg-black/30 border border-transparent hover:border-blue-500/40 transition"
-                >
-                  <span
-                    className={`w-16 shrink-0 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${LEVEL_COLORS[entry.level]}`}
-                  >
-                    {LEVEL_LABELS[entry.level]}
-                  </span>
-                  <span className="text-[10px] text-gray-500 shrink-0 w-20 truncate">
-                    {formatTime(entry.timestamp)}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] leading-tight break-words truncate text-gray-200">
-                      {entry.message}
-                    </p>
-                    {entry.source && (
-                      <p className="text-[9px] leading-tight break-words truncate text-gray-500 mt-0.5">
-                        {entry.source.file.split("/").pop()}:{entry.source.line}
-                        {entry.source.column != null
-                          ? `:${entry.source.column}`
-                          : ""}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))
+              filtered.map((entry) => <LogRow key={entry.id} entry={entry} />)
             )}
           </div>
         </div>

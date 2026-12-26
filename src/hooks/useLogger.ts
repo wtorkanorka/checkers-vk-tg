@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { logger } from '../utils/logger';
 
 export function useLogger() {
@@ -18,5 +18,5 @@ export function useLogger() {
     logger.error(message, ...optionalParams);
   }, []);
 
-  return { log, info, warn, error };
+  return useMemo(() => ({ log, info, warn, error }), [log, info, warn, error]);
 }

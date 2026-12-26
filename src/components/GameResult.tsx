@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 type GameResultProps = {
   result: 'win' | 'loss' | 'draw';
   movesCount: number;
@@ -6,23 +8,23 @@ type GameResultProps = {
   onMenu: () => void;
 };
 
-export default function GameResult({ result, movesCount, durationSec, onPlayAgain, onMenu }: GameResultProps) {
-  const titles: Record<'win' | 'loss' | 'draw', string> = {
-    win: 'Победа!',
-    loss: 'Поражение',
-    draw: 'Ничья',
-  };
+const TITLES: Record<'win' | 'loss' | 'draw', string> = {
+  win: 'Победа!',
+  loss: 'Поражение',
+  draw: 'Ничья',
+};
 
-  const colors: Record<'win' | 'loss' | 'draw', string> = {
-    win: 'text-green-700 bg-green-50',
-    loss: 'text-red-700 bg-red-50',
-    draw: 'text-amber-700 bg-amber-50',
-  };
+const COLORS: Record<'win' | 'loss' | 'draw', string> = {
+  win: 'text-green-700 bg-green-50',
+  loss: 'text-red-700 bg-red-50',
+  draw: 'text-amber-700 bg-amber-50',
+};
 
+function GameResult({ result, movesCount, durationSec, onPlayAgain, onMenu }: GameResultProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
       <div className="bg-white rounded-xl p-6 max-w-sm w-full shadow-xl text-center border border-gray-200">
-        <h2 className={`text-2xl font-bold mb-2 ${colors[result]}`}>{titles[result]}</h2>
+        <h2 className={`text-2xl font-bold mb-2 ${COLORS[result]}`}>{TITLES[result]}</h2>
         <p className="text-gray-600 mb-6">
           Ходов: {movesCount} &nbsp;|&nbsp; Время: {durationSec} сек
         </p>
@@ -36,3 +38,5 @@ export default function GameResult({ result, movesCount, durationSec, onPlayAgai
     </div>
   );
 }
+
+export default memo(GameResult);

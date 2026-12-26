@@ -17,7 +17,6 @@ export interface GameState {
 }
 
 export function createGameState(): GameState {
-  logger.log('GameState: new game created');
   return {
     board: initialBoard(),
     sideToMove: 'white',

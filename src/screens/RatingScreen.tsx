@@ -2,16 +2,21 @@ import { useEffect, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
-import { getGroupRating } from '../api/reports';
+import { getGroupRating, type RatingRow } from '../api/reports';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 import Card from '../components/Card';
 import Table from '../components/Table';
+
+const RATING_COLUMNS = [
+  { key: 'display_name', label: 'Имя', className: 'text-left' },
+  { key: 'wins', label: 'Побед' },
+];
 
 export default function RatingScreen() {
   const { user } = useAuth();
   const { show } = useToast();
   const navigate = useNavigate();
-  const [rating, setRating] = useState<Array<{ display_name: string; wins: number }>>([]);
+  const [rating, setRating] = useState<RatingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +42,19 @@ export default function RatingScreen() {
   }, [show]);
 
   const handleBack = useCallback(() => navigate('/'), [navigate]);
+
+  const displayName = user?.display_name;
+  const highlightRow = useCallback(
+    (row: RatingRow) => Boolean(displayName && row.display_name === displayName),
+    [displayName],
+  );
+  const rowClassName = useCallback(
+    (row: RatingRow) =>
+      displayName && row.display_name === displayName
+        ? 'bg-blue-50 font-medium'
+        : '',
+    [displayName],
+  );
 
   if (loading) {
     return (
@@ -66,17 +84,10 @@ export default function RatingScreen() {
 
         <Card>
           <Table
-            columns={[
-              { key: 'display_name', label: 'Имя', className: 'text-left' },
-              { key: 'wins', label: 'Побед' },
-            ]}
+            columns={RATING_COLUMNS}
             data={rating}
-            highlightRow={(row: { display_name: string; wins: number }) => Boolean(user && row.display_name === user.display_name)}
-            rowClassName={(row: { display_name: string; wins: number }) =>
-              user && row.display_name === user.display_name
-                ? 'bg-blue-50 font-medium'
-                : ''
-            }
+            highlightRow={highlightRow}
+            rowClassName={rowClassName}
           />
         </Card>
 

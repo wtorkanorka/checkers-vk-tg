@@ -1,25 +1,17 @@
+import { memo } from 'react';
+import type { Cell } from '../game/board';
 import Piece from './Piece';
 
 type SquareProps = {
   field: number;
-  cell: any; // Cell | null
+  cell: Cell;
   selected: boolean;
   highlighted: boolean;
   onClick: (field: number) => void;
 };
 
-export default function Square({
-  field,
-  cell,
-  selected,
-  highlighted,
-  onClick,
-}: SquareProps) {
-  const isDark =
-    Math.floor((field - 1) / 4) % 2 === 0
-      ? ((field - 1) % 4) % 2 === 0
-      : ((field - 1) % 4) % 2 === 1;
-
+// Board рендерит только тёмные (игровые) поля, поэтому фон всегда один из трёх состояний.
+function Square({ field, cell, selected, highlighted, onClick }: SquareProps) {
   return (
     <button
       onClick={() => onClick(field)}
@@ -29,12 +21,12 @@ export default function Square({
           ? '#4ade80'
           : selected
             ? '#fbbf24'
-            : isDark
-              ? '#7695a3'
-              : '#e8f0fe',
+            : '#7695a3',
       }}
     >
       {cell && <Piece cell={cell} selected={selected} />}
     </button>
   );
 }
+
+export default memo(Square);

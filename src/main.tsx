@@ -51,10 +51,12 @@ import App from "./App.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LogPanel } from "./components/LogPanel";
 import { logger } from "./utils/logger";
+import { initOfflineQueue } from "./store/gameStore";
 
 logger.log("=== Application starting ===");
 
 logger.captureGlobalErrors();
+initOfflineQueue();
 
 const container = document.getElementById("root");
 if (!container) {

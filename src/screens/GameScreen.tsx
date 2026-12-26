@@ -1,6 +1,7 @@
-import { useEffect, useCallback, useState, useRef } from "react";
+import { useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGame } from "../hooks/useGame";
+import { useGameStore } from "../store/gameStore";
 import { useToast } from "../hooks/useToast";
 import { useLogger } from "../hooks/useLogger";
 import { webApp, getSafeAreaCss } from "../telegram/webApp";
@@ -14,6 +15,7 @@ export default function GameScreen() {
     selectedField,
     highlightMoves,
     isAiThinking,
+    durationSec,
     level,
     startGame,
     selectField,
@@ -25,55 +27,43 @@ export default function GameScreen() {
   const { log, error } = useLogger();
   const navigate = useNavigate();
 
-  const startTimeRef = useRef<number>(performance.now());
-  const [showResult, setShowResult] = useState(false);
-  const [started, setStarted] = useState(false);
-
-  log('GameScreen: mounted');
+  const isGameStarted = useGameStore((s) => s.isGameStarted);
 
   useEffect(() => {
+    log('GameScreen: mounted');
     log('GameScreen: initializing Telegram WebApp');
     webApp.init();
     webApp.showBackButton(true, () => navigate("/"));
   }, [navigate, log]);
 
-  // Автозапуск партии при монтировании, если ещё нет активной
+  // Автозапуск партии при монтировании, если сессия ещё не создана
+  // (например, при прямом открытии /game).
   useEffect(() => {
-    if (
-      !started &&
-      state.status === "in_progress" &&
-      state.history.length === 0
-    ) {
-      log('GameScreen: autostarting new game');
-      startGame(level).then(() => {
-        setStarted(true);
-        log('GameScreen: game started');
-      }).catch((err) => {
-        error('GameScreen: autostart failed', err instanceof Error ? err.stack : String(err));
-      });
+    if (isGameStarted || state.status !== "in_progress" || state.history.length > 0) {
+      return;
     }
-  }, [started, startGame, level, state.status, state.history.length, log, error]);
+    log('GameScreen: autostarting new game');
+    void startGame(level);
+  }, [isGameStarted, startGame, level, state.status, state.history.length, log]);
 
-  // Если игра окончена — сохранить результат и показать экран окончания
+  // Игра окончена — сохраняем результат (повторное сохранение отсекается в сторе)
   useEffect(() => {
-    if (state.status !== "in_progress" && !showResult) {
-      const result =
-        state.status === "white_wins"
-          ? "win"
-          : state.status === "black_wins"
-            ? "loss"
-            : "draw";
-      log('GameScreen: game finished', { result, moves: state.moveNumber });
-      finishGame(result).catch((err) => {
-        error('GameScreen: finish game error', err instanceof Error ? err.stack : String(err));
-        show(
-          "Не удалось сохранить результат. Данные в офлайн-очереди.",
-          "error",
-        );
-      });
-      setShowResult(true);
-    }
-  }, [state.status, showResult, finishGame, show, log, error]);
+    if (state.status === "in_progress") return;
+    const result =
+      state.status === "white_wins"
+        ? "win"
+        : state.status === "black_wins"
+          ? "loss"
+          : "draw";
+    log('GameScreen: game finished', { result, moves: state.moveNumber });
+    finishGame(result).catch((err) => {
+      error('GameScreen: finish game error', err instanceof Error ? err.stack : String(err));
+      show(
+        "Не удалось сохранить результат. Данные в офлайн-очереди.",
+        "error",
+      );
+    });
+  }, [state.status, state.moveNumber, finishGame, show, log, error]);
 
   const handleSquareClick = useCallback(
     (field: number) => {
@@ -103,7 +93,6 @@ export default function GameScreen() {
   }, [surrender, show, log, error]);
 
   const handlePlayAgain = useCallback(async () => {
-    setShowResult(false);
     try {
       log('GameScreen: play again initiated');
       await startGame(level);
@@ -116,7 +105,6 @@ export default function GameScreen() {
 
   const handleMenu = useCallback(() => {
     log('GameScreen: navigate to menu');
-    setShowResult(false);
     navigate("/");
   }, [navigate, log]);
 
@@ -124,6 +112,8 @@ export default function GameScreen() {
     state.sideToMove === "white"
       ? "Ваш ход (белые)"
       : "Ход компьютера (чёрные)";
+
+  const showResult = state.status !== "in_progress";
 
   return (
     <div
@@ -164,7 +154,7 @@ export default function GameScreen() {
             Сдаться
           </button>
           <button
-            onClick={() => navigate("/")}
+            onClick={handleMenu}
             className="py-2 border border-gray-300 rounded text-sm font-medium"
           >
             В меню
@@ -181,9 +171,7 @@ export default function GameScreen() {
                   : "draw"
             }
             movesCount={state.moveNumber}
-            durationSec={Math.floor(
-              (performance.now() - startTimeRef.current) / 1000,
-            )}
+            durationSec={durationSec}
             onPlayAgain={handlePlayAgain}
             onMenu={handleMenu}
           />

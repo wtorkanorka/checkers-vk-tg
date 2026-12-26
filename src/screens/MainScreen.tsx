@@ -11,9 +11,8 @@ export default function MainScreen() {
   const { log, error } = useLogger();
   const navigate = useNavigate();
 
-  log('MainScreen: mounted');
-
   useEffect(() => {
+    log('MainScreen: mounted');
     log('MainScreen: initializing Telegram WebApp');
 
     // Защищаем инициализацию Telegram WebApp от падений
@@ -25,29 +24,57 @@ export default function MainScreen() {
       error('MainScreen: webApp.init failed', err instanceof Error ? err.stack : String(err));
       show('Ошибка инициализации Telegram WebApp: ' + msg, 'error');
     }
+  }, [log, error, show]);
 
-    // Авторизация через Telegram initData
+  // Авторизация через Telegram initData — один раз, когда проверка сессии завершена
+  useEffect(() => {
+    if (isLoading || user) return;
     const initData = webApp.getInitData();
-    if (initData && !user) {
-      log('MainScreen: Telegram initData found, attempting signIn');
-      signIn(initData).catch((err) => {
-        error('MainScreen: Auth error', err instanceof Error ? err.stack : String(err));
-        show('Ошибка авторизации. Попробуйте ещё раз.', 'error');
-      });
-    }
-  }, [user, signIn, show, log, error]);
+    if (!initData) return;
+    log('MainScreen: Telegram initData found, attempting signIn');
+    void signIn(initData);
+  }, [isLoading, user, signIn, log]);
 
   const handleRetryAuth = useCallback(() => {
     const initData = webApp.getInitData();
     if (initData) {
-      signIn(initData).catch((err) => {
-        error('MainScreen: Retry auth error', err instanceof Error ? err.stack : String(err));
-        show('Ошибка авторизации. Попробуйте ещё раз.', 'error');
-      });
+      void signIn(initData);
     } else {
       show('Нет данных инициализации Telegram', 'error');
     }
-  }, [signIn, show, error, log]);
+  }, [signIn, show]);
+
+  const handlePlay = useCallback(() => {
+    log('MainScreen: navigate to /levels');
+    navigate('/levels');
+  }, [navigate, log]);
+
+  const handleRules = useCallback(() => {
+    log('MainScreen: navigate to /rules');
+    navigate('/rules');
+  }, [navigate, log]);
+
+  const handlePuzzles = useCallback(() => {
+    log('MainScreen: navigate to /puzzles');
+    navigate('/puzzles');
+  }, [navigate, log]);
+
+  const handleStats = useCallback(() => {
+    log('MainScreen: navigate to /stats');
+    navigate('/stats');
+  }, [navigate, log]);
+
+  const handleRating = useCallback(() => {
+    log('MainScreen: navigate to /rating');
+    navigate('/rating');
+  }, [navigate, log]);
+
+  const handleReport = useCallback(() => {
+    log('MainScreen: navigate to /report');
+    navigate('/report');
+  }, [navigate, log]);
+
+  const handleHome = useCallback(() => navigate('/'), [navigate]);
 
   if (isLoading) {
     return (
@@ -81,7 +108,7 @@ export default function MainScreen() {
           </div>
 
           <button
-            onClick={() => navigate('/')}
+            onClick={handleHome}
             className="w-full py-3 border border-gray-300 rounded font-medium text-sm"
           >
             На главную
@@ -90,31 +117,6 @@ export default function MainScreen() {
       </div>
     );
   }
-
-  const handlePlay = useCallback(() => {
-    log('MainScreen: navigate to /levels');
-    navigate('/levels');
-  }, [navigate, log]);
-  const handleRules = useCallback(() => {
-    log('MainScreen: navigate to /rules');
-    navigate('/rules');
-  }, [navigate, log]);
-  const handlePuzzles = useCallback(() => {
-    log('MainScreen: navigate to /puzzles');
-    navigate('/puzzles');
-  }, [navigate, log]);
-  const handleStats = useCallback(() => {
-    log('MainScreen: navigate to /stats');
-    navigate('/stats');
-  }, [navigate, log]);
-  const handleRating = useCallback(() => {
-    log('MainScreen: navigate to /rating');
-    navigate('/rating');
-  }, [navigate, log]);
-  const handleReport = useCallback(() => {
-    log('MainScreen: navigate to /report');
-    navigate('/report');
-  }, [navigate, log]);
 
   return (
     <div

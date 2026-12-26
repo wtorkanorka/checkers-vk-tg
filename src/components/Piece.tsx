@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { Cell } from "../game/board";
 
 type PieceProps = {
@@ -5,7 +6,7 @@ type PieceProps = {
   selected?: boolean;
 };
 
-export default function Piece({
+function Piece({
   cell,
   selected = false,
 }: PieceProps) {
@@ -30,3 +31,5 @@ export default function Piece({
     </div>
   );
 }
+
+export default memo(Piece);

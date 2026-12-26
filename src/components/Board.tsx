@@ -1,41 +1,59 @@
-import type { Board, Cell } from "../game/board";
+import { memo, useCallback, useMemo } from "react";
+import type { Board as BoardState, Cell } from "../game/board";
 import type { Move } from "../game/rules";
 import Square from "./Square";
-import { useLogger } from "../hooks/useLogger";
 
 type BoardProps = {
-  board: Board;
+  board: BoardState;
   selectedField: number | null;
   highlightMoves: Move[];
   onSquareClick: (field: number) => void;
-  showNumbers?: boolean;
 };
 
-export default function Board({
-  board,
-  selectedField,
-  highlightMoves,
-  onSquareClick,
-  // showNumbers = false,
-}: BoardProps) {
-  const { log } = useLogger();
+type GridEntry = {
+  key: string;
+  field: number;
+};
 
-  // Построить сетку 8x8: только тёмные поля имеют шашки
-  const grid: { field: number; cell: Cell | null }[] = [];
+// Раскладка 8x8 неизменна — строим один раз на уровне модуля.
+const GRID: GridEntry[] = (() => {
+  const entries: GridEntry[] = [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const isDark =
         (row % 2 === 0 && col % 2 === 0) || (row % 2 === 1 && col % 2 === 1);
       if (isDark) {
         const field = row * 4 + Math.floor(col / 2) + 1;
-        grid.push({ field, cell: board[field - 1] });
+        entries.push({ key: `field-${field}`, field });
       } else {
-        grid.push({ field: 0, cell: null });
+        entries.push({ key: `light-${row}-${col}`, field: 0 });
       }
     }
   }
+  return entries;
+})();
 
-  log('Board: rendered', { boardSize: board.length, gridSize: grid.length });
+function Board({
+  board,
+  selectedField,
+  highlightMoves,
+  onSquareClick,
+}: BoardProps) {
+  const highlightedFields = useMemo(() => {
+    const fields = new Set<number>();
+    for (const move of highlightMoves) {
+      fields.add(move.from);
+      fields.add(move.to);
+    }
+    return fields;
+  }, [highlightMoves]);
+
+  const handleSquareClick = useCallback(
+    (field: number) => {
+      onSquareClick(field);
+    },
+    [onSquareClick],
+  );
 
   return (
     <div
@@ -45,35 +63,26 @@ export default function Board({
         borderRadius: "4px",
       }}
     >
-      {grid.map(({ field, cell }) => {
+      {GRID.map(({ key, field }) => {
         if (!field) {
-          return (
-            <div
-              key={`empty-${field}`}
-              className="w-full h-full aspect-square"
-            />
-          );
+          return <div key={key} className="w-full h-full aspect-square" />;
         }
 
-        const selected = selectedField === field;
-        const highlighted = highlightMoves.some(
-          (m) => m.from === field || m.to === field,
-        );
+        const cell: Cell = board[field - 1];
 
         return (
           <Square
-            key={field}
+            key={key}
             field={field}
             cell={cell}
-            selected={selected}
-            highlighted={highlighted}
-            onClick={() => {
-              log('Board: cell clicked', { field });
-              onSquareClick(field);
-            }}
+            selected={selectedField === field}
+            highlighted={highlightedFields.has(field)}
+            onClick={handleSquareClick}
           />
         );
       })}
     </div>
   );
 }
+
+export default memo(Board);

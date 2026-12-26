@@ -17,9 +17,9 @@ export default function StatsScreen() {
 
   const handleBack = useCallback(() => navigate('/'), [navigate]);
 
-  if (error) {
-    show(error, 'error');
-  }
+  useEffect(() => {
+    if (error) show(error, 'error');
+  }, [error, show]);
 
   if (loading) {
     return (

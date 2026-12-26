@@ -2,41 +2,43 @@ import { useEffect, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
-import { getGroupReport, downloadCsv } from '../api/reports';
+import { getGroupReport, downloadCsv, type GroupRow } from '../api/reports';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 import Card from '../components/Card';
 import Table from '../components/Table';
+
+const REPORT_COLUMNS = [
+  { key: 'display_name', label: 'Имя', className: 'text-left' },
+  { key: 'games_count', label: 'Партий' },
+  { key: 'wins', label: 'Побед' },
+  { key: 'win_rate', label: 'Доля,%' },
+  { key: 'last_activity', label: 'Активность' },
+];
+
+/** Период по умолчанию: последний месяц. */
+function getDefaultPeriod() {
+  const now = new Date();
+  const from = new Date(now);
+  from.setMonth(now.getMonth() - 1);
+  return {
+    from: from.toISOString().split('T')[0],
+    to: now.toISOString().split('T')[0],
+  };
+}
 
 export default function ReportScreen() {
   const { isTeacher } = useAuth();
   const { show } = useToast();
   const navigate = useNavigate();
-  const [report, setReport] = useState<Array<{
-    display_name: string;
-    games_count: number;
-    wins: number;
-    win_rate: number;
-    last_activity?: string | null;
-  }>>([]);
+  const [report, setReport] = useState<GroupRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [period, setPeriod] = useState({ from: '', to: '' });
+  const [period, setPeriod] = useState(getDefaultPeriod);
 
   useEffect(() => {
     webApp.init();
     webApp.showBackButton(true, () => navigate('/'));
   }, [navigate]);
-
-  // Устанавливаем период по умолчанию: последний месяц
-  useEffect(() => {
-    const now = new Date();
-    const from = new Date(now);
-    from.setMonth(now.getMonth() - 1);
-    setPeriod({
-      from: from.toISOString().split('T')[0],
-      to: now.toISOString().split('T')[0],
-    });
-  }, []);
 
   useEffect(() => {
     if (!period.from || !period.to) return;
@@ -54,8 +56,8 @@ export default function ReportScreen() {
         setLoading(false);
       }
     }
-    loadReport();
-  }, [period, show]);
+    void loadReport();
+  }, [period.from, period.to, show]);
 
   const handleBack = useCallback(() => navigate('/'), [navigate]);
 
@@ -77,7 +79,7 @@ export default function ReportScreen() {
     } finally {
       setLoading(false);
     }
-  }, [period, show]);
+  }, [period.from, period.to, show]);
 
   if (!isTeacher) {
     return (
@@ -112,20 +114,22 @@ export default function ReportScreen() {
 
         <div className="space-y-3 mb-6">
           <div>
-            <label className="block text-sm font-medium mb-1">Пеiod:</label>
+            <label className="block text-sm font-medium mb-1">Период:</label>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="date"
                 value={period.from}
                 onChange={(e) =>
-                  setPeriod({ ...period, from: e.target.value })
+                  setPeriod((p) => ({ ...p, from: e.target.value }))
                 }
                 className="px-2 py-2 border border-gray-300 rounded text-sm"
               />
               <input
                 type="date"
                 value={period.to}
-                onChange={(e) => setPeriod({ ...period, to: e.target.value })}
+                onChange={(e) =>
+                  setPeriod((p) => ({ ...p, to: e.target.value }))
+                }
                 className="px-2 py-2 border border-gray-300 rounded text-sm"
               />
             </div>
@@ -146,16 +150,7 @@ export default function ReportScreen() {
         )}
 
         <Card>
-          <Table
-            columns={[
-              { key: 'display_name', label: 'Имя', className: 'text-left' },
-              { key: 'games_count', label: 'Партий' },
-              { key: 'wins', label: 'Побед' },
-              { key: 'win_rate', label: 'Доля,%' },
-              { key: 'last_activity', label: 'Активность' },
-            ]}
-            data={report}
-          />
+          <Table columns={REPORT_COLUMNS} data={report} />
         </Card>
 
         <button

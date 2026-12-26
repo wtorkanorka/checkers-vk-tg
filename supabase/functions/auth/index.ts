@@ -13,10 +13,19 @@ function corsHeaders(origin: string | null) {
   };
 }
 
+type TelegramInitUser = {
+  id: number;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+  language_code?: string;
+  photo_url?: string;
+};
+
 async function validateInitData(
   initData: string,
   botToken: string,
-): Promise<{ valid: boolean; user?: any }> {
+): Promise<{ valid: boolean; user?: TelegramInitUser }> {
   try {
     const params = new URLSearchParams(initData);
     const hash = params.get("hash");
@@ -43,7 +52,7 @@ async function validateInitData(
 
     const signingKey = await crypto.subtle.importKey(
       "raw",
-      secretKey as any,
+      secretKey,
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["verify"],

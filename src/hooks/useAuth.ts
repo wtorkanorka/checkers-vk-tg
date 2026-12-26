@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { ReactNode } from 'react';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../api/supabaseClient';
 import { signInWithTelegram } from '../api/auth';
 
@@ -17,29 +17,35 @@ type AuthContextType = {
   signIn: (initData: string) => Promise<void>;
   signOut: () => Promise<void>;
   isTeacher: boolean;
+  authError: string | null;
+};
+
+type ProfileMetadata = {
+  telegram_id?: number;
+  display_name?: string;
+  role?: 'student' | 'teacher';
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Если Supabase не настроен, загрузка не нужна вовсе.
+  const [isLoading, setIsLoading] = useState(() => Boolean(supabase));
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!supabase) {
-      setIsLoading(false);
-      return;
-    }
+    if (!supabase) return;
 
     // Проверяем существующую сессию при монтировании
     supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user) {
-        const profile = data.session.user.user_metadata as any;
+        const profile = (data.session.user.user_metadata ?? {}) as ProfileMetadata;
         setUser({
           id: data.session.user.id,
-          telegram_id: profile?.telegram_id ?? 0,
-          display_name: profile?.display_name ?? 'Игрок',
-          role: profile?.role ?? 'student',
+          telegram_id: profile.telegram_id ?? 0,
+          display_name: profile.display_name ?? 'Игрок',
+          role: profile.role ?? 'student',
         });
       }
       setIsLoading(false);
@@ -48,12 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Слушаем изменения сессии
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
-        const profile = session.user.user_metadata as any;
+        const profile = (session.user.user_metadata ?? {}) as ProfileMetadata;
         setUser({
           id: session.user.id,
-          telegram_id: profile?.telegram_id ?? 0,
-          display_name: profile?.display_name ?? 'Игрок',
-          role: profile?.role ?? 'student',
+          telegram_id: profile.telegram_id ?? 0,
+          display_name: profile.display_name ?? 'Игрок',
+          role: profile.role ?? 'student',
         });
       } else {
         setUser(null);
@@ -62,7 +68,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub?.subscription.unsubscribe();
   }, []);
 
-  const signIn = async (initData: string) => {
+  const signIn = useCallback(async (initData: string) => {
+    setAuthError(null);
     try {
       const result = await signInWithTelegram(initData);
       setUser({
@@ -73,10 +80,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } catch (err) {
       console.error('[Auth] signIn failed:', err);
+      setAuthError(err instanceof Error ? err.message : String(err));
     }
-  };
+  }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     if (!supabase) {
       setUser(null);
       return;
@@ -87,11 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('[Auth] signOut failed:', err);
     }
-  };
+  }, []);
 
   const isTeacher = user?.role === 'teacher';
 
-  const value = { user, isLoading, signIn, signOut, isTeacher };
+  const value = useMemo<AuthContextType>(
+    () => ({ user, isLoading, signIn, signOut, isTeacher, authError }),
+    [user, isLoading, signIn, signOut, isTeacher, authError],
+  );
 
   return React.createElement(
     AuthContext.Provider,

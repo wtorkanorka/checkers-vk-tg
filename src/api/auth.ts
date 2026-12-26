@@ -27,6 +27,10 @@ export type AuthResult = {
  * 3. Клиент вызывает supabase.auth.signInWithPassword(...) — auth.uid() заработает для RLS.
  */
 export async function signInWithTelegram(initData: string): Promise<AuthResult> {
+  if (!supabase) {
+    throw new Error('Supabase не настроен: добавьте VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY в .env');
+  }
+
   const response = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/auth`,
     {

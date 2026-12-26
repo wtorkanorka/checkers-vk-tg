@@ -1,8 +1,9 @@
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 import puzzles from '../game/puzzles.json';
 import { getLegalMoves } from '../game/rules';
+import Board from '../components/Board';
 
 interface Puzzle {
   id: string;
@@ -43,8 +44,18 @@ export default function PuzzlesScreen() {
   const [selectedField, setSelectedField] = useState<number | null>(null);
 
   const puzzle = puzzles[currentIndex] as Puzzle;
-  const { board, side } = parseFen(puzzle.fen);
-  const legalMoves = getLegalMoves(board, side as 'white' | 'black');
+  const { board, side } = useMemo(() => parseFen(puzzle.fen), [puzzle.fen]);
+  const legalMoves = useMemo(
+    () => getLegalMoves(board, side as 'white' | 'black'),
+    [board, side],
+  );
+  const highlightMoves = useMemo(
+    () =>
+      selectedField === null
+        ? []
+        : legalMoves.filter((m) => m.from === selectedField),
+    [selectedField, legalMoves],
+  );
 
   useEffect(() => {
     webApp.init();
@@ -78,7 +89,7 @@ export default function PuzzlesScreen() {
         }
       }
     },
-    [board, selectedField, legalMoves, puzzle.solution, showResult],
+    [board, side, selectedField, legalMoves, puzzle.solution, showResult],
   );
 
   const handleNext = useCallback(() => {
@@ -88,10 +99,6 @@ export default function PuzzlesScreen() {
   }, []);
 
   const handleBack = useCallback(() => navigate('/'), [navigate]);
-
-  const highlightMoves = selectedField !== null
-    ? legalMoves.filter((m) => m.from === selectedField)
-    : [];
 
   return (
     <div
@@ -109,53 +116,12 @@ export default function PuzzlesScreen() {
         <div className="bg-white rounded-xl p-6 border border-gray-200 mb-6">
           <p className="text-sm text-gray-600 mb-4">{puzzle.hint}</p>
 
-          <div
-            className="grid grid-cols-4 gap-1 w-full max-w-xs sm:max-w-sm md:max-w-md aspect-square mx-auto"
-          >
-            {board.map((cell, idx) => {
-              const field = idx + 1;
-              const row = Math.floor((field - 1) / 4);
-              const col = (field - 1) % 4;
-              const isDark = row % 2 === 0 ? col % 2 === 0 : col % 2 === 1;
-              if (!isDark) return <div key={field} className="w-full h-full aspect-square" />;
-
-              const selected = selectedField === field;
-              const highlighted = highlightMoves.some(
-                (m) => m.from === field || m.to === field,
-              );
-
-              return (
-                <button
-                  key={field}
-                  onClick={() => handleSquareClick(field)}
-                  className="w-full h-full aspect-square flex items-center justify-center p-0 outline-none"
-                  style={{
-                    backgroundColor: highlighted
-                      ? '#4ade80'
-                      : selected
-                      ? '#fbbf24'
-                      : isDark
-                      ? '#7695a3'
-                      : '#e8f0fe',
-                  }}
-                >
-                  {cell && (
-                    <div
-                      className="w-4/5 h-4/5"
-                      style={{
-                        backgroundColor: cell.color === 'white' ? '#ffffff' : '#1a1a1a',
-                        border: `2px solid ${cell.color === 'white' ? '#cccccc' : '#000000'}`,
-                        borderRadius: '50%',
-                        boxShadow: selected ? '0 0 0 3px #3390ec' : '0 2px 4px rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      {cell.king && <span className="text-xs">♛</span>}
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <Board
+            board={board}
+            selectedField={selectedField}
+            highlightMoves={highlightMoves}
+            onSquareClick={handleSquareClick}
+          />
         </div>
 
         {showResult !== null && (

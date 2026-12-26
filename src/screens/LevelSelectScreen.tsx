@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useGame } from '../hooks/useGame';
+import { useGameStore } from '../store/gameStore';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 
 type LevelOption = {
@@ -15,7 +15,7 @@ const LEVELS: LevelOption[] = [
 ];
 
 export default function LevelSelectScreen() {
-  const { startGame } = useGame();
+  const startGame = useGameStore((s) => s.startGame);
   const navigate = useNavigate();
 
   useEffect(() => {

@@ -1,29 +1,48 @@
-import type { TelegramUser, ThemeParams, WebAppInterface } from './types';
+import type { TelegramUser, ThemeParams, WebAppInterface } from "./types";
+
+type TelegramWebAppRaw = {
+  ready: () => void;
+  expand: () => void;
+  themeParams?: Partial<ThemeParams>;
+  initData?: string;
+  initDataUnsafe?: { user?: TelegramUser };
+  BackButton: {
+    show: () => void;
+    hide: () => void;
+    onClick: (callback: () => void) => void;
+    offClick: () => void;
+  };
+  safeAreaInsets?: { top?: number; bottom?: number };
+  downloadFile?: (params: { url: string; file_name?: string }) => void;
+  headerColor?: string;
+  bgColor?: string;
+};
 
 declare global {
   interface Window {
     Telegram?: {
-      WebApp: any;
+      WebApp: TelegramWebAppRaw;
     };
   }
 }
 
-const TG = typeof window !== 'undefined' ? window.Telegram?.WebApp : undefined;
+const TG: TelegramWebAppRaw | undefined =
+  typeof window !== "undefined" ? window.Telegram?.WebApp : undefined;
 
 const THEME_CSS_MAP: Record<keyof ThemeParams, string> = {
-  bg_color: '--tg-theme-bg-color',
-  button_color: '--tg-theme-button-color',
-  button_text_color: '--tg-theme-button-text-color',
-  hint_color: '--tg-theme-hint-color',
-  link_color: '--tg-theme-link-color',
-  secondary_bg_color: '--tg-theme-secondary-bg-color',
-  text_color: '--tg-theme-text-color',
-  header_bg_color: '--tg-theme-header-bg-color',
-  accent_text_color: '--tg-theme-accent-text-color',
-  section_bg_color: '--tg-theme-section-bg-color',
-  section_header_text_color: '--tg-theme-section-header-text-color',
-  subtitle_text_color: '--tg-theme-subtitle-text-color',
-  destructive_text_color: '--tg-theme-destructive-text-color',
+  bg_color: "--tg-theme-bg-color",
+  button_color: "--tg-theme-button-color",
+  button_text_color: "--tg-theme-button-text-color",
+  hint_color: "--tg-theme-hint-color",
+  link_color: "--tg-theme-link-color",
+  secondary_bg_color: "--tg-theme-secondary-bg-color",
+  text_color: "--tg-theme-text-color",
+  header_bg_color: "--tg-theme-header-bg-color",
+  accent_text_color: "--tg-theme-accent-text-color",
+  section_bg_color: "--tg-theme-section-bg-color",
+  section_header_text_color: "--tg-theme-section-header-text-color",
+  subtitle_text_color: "--tg-theme-subtitle-text-color",
+  destructive_text_color: "--tg-theme-destructive-text-color",
 };
 
 function applyTheme(theme: Partial<ThemeParams>) {
@@ -37,30 +56,31 @@ function applyTheme(theme: Partial<ThemeParams>) {
 }
 
 function fallbackDownload(url: string, fileName?: string) {
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
-  a.download = fileName || 'download';
+  a.download = fileName || "download";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
 }
 
 function isTelegramAvailable(): boolean {
-  return typeof window !== 'undefined' && !!TG;
+  return typeof window !== "undefined" && !!TG;
 }
 
 function createReal(): WebAppInterface {
+  const tg = TG as TelegramWebAppRaw;
   return {
     init() {
-      TG.ready();
-      TG.expand();
-      applyTheme(TG.themeParams || {});
+      tg.ready();
+      tg.expand();
+      applyTheme(tg.themeParams || {});
     },
     getInitData() {
-      return TG.initData || '';
+      return tg.initData || "";
     },
     getUser() {
-      const u = TG.initDataUnsafe?.user;
+      const u = tg.initDataUnsafe?.user;
       if (!u) return null;
       return {
         id: u.id,
@@ -75,30 +95,30 @@ function createReal(): WebAppInterface {
     },
     showBackButton(visible, onClick) {
       if (visible) {
-        TG.BackButton.show();
-        if (onClick) TG.BackButton.onClick(onClick);
+        tg.BackButton.show();
+        if (onClick) tg.BackButton.onClick(onClick);
       } else {
-        TG.BackButton.hide();
-        TG.BackButton.offClick();
+        tg.BackButton.hide();
+        tg.BackButton.offClick();
       }
     },
     getSafeArea() {
-      const insets = TG.safeAreaInsets;
+      const insets = tg.safeAreaInsets;
       return {
         top: insets?.top ?? 0,
         bottom: insets?.bottom ?? 0,
       };
     },
     downloadFile(url, file_name) {
-      if (typeof TG.downloadFile === 'function') {
-        TG.downloadFile({ url, file_name });
+      if (typeof tg.downloadFile === "function") {
+        tg.downloadFile({ url, file_name });
       } else {
         fallbackDownload(url, file_name);
       }
     },
     setHeaderColor(color) {
       try {
-        TG.headerColor = color;
+        tg.headerColor = color;
       } catch {
         /* ignore */
       }
@@ -106,7 +126,7 @@ function createReal(): WebAppInterface {
     },
     setBackgroundColor(color) {
       try {
-        TG.bgColor = color;
+        tg.bgColor = color;
       } catch {
         /* ignore */
       }
@@ -118,30 +138,31 @@ function createReal(): WebAppInterface {
 function createDev(): WebAppInterface {
   const DEV_USER: TelegramUser = {
     id: 123456789,
-    first_name: 'Разработчик',
-    username: 'dev_user',
-    language_code: 'ru',
+    first_name: "Разработчик",
+    username: "dev_user",
+    language_code: "ru",
   };
 
   return {
     init() {
       applyTheme({
-        bg_color: '#ffffff',
-        text_color: '#000000',
-        button_color: '#3390ec',
-        button_text_color: '#ffffff',
-        header_bg_color: '#ffffff',
-        accent_text_color: '#3390ec',
-        secondary_bg_color: '#f4f4f5',
-        hint_color: '#707579',
-        link_color: '#00488f',
-        destructive_text_color: '#df3f40',
+        bg_color: "#ffffff",
+        text_color: "#000000",
+        button_color: "#3390ec",
+        button_text_color: "#ffffff",
+        header_bg_color: "#ffffff",
+        accent_text_color: "#3390ec",
+        secondary_bg_color: "#f4f4f5",
+        hint_color: "#707579",
+        link_color: "#00488f",
+        destructive_text_color: "#df3f40",
       });
-      // eslint-disable-next-line no-console
-      console.warn('[telegram/webApp] Running in dev mode without Telegram WebApp');
+      console.warn(
+        "[telegram/webApp] Running in dev mode without Telegram WebApp",
+      );
     },
     getInitData() {
-      return '';
+      return "";
     },
     getUser() {
       return { ...DEV_USER };
@@ -168,12 +189,23 @@ export const webApp: WebAppInterface = isTelegramAvailable()
   ? createReal()
   : createDev();
 
+let cachedSafeAreaCss: string | null = null;
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  // Safe area может измениться при повороте/ресайзе — сбрасываем кеш.
+  window.addEventListener("resize", () => {
+    cachedSafeAreaCss = null;
+  });
+}
+
 /** CSS-строка с padding для safe area (например: "env(safe-area-inset-top, 0px) ..."). */
 export function getSafeAreaCss(): string {
+  if (cachedSafeAreaCss !== null) return cachedSafeAreaCss;
   const { top, bottom } = webApp.getSafeArea();
-  const t = top > 0 ? `env(safe-area-inset-top, ${top}px)` : '0';
-  const b = bottom > 0 ? `env(safe-area-inset-bottom, ${bottom}px)` : '0';
-  return `${t} 0 ${b} 0`;
+  const t = top > 0 ? `env(safe-area-inset-top, ${top}px)` : "0";
+  const b = bottom > 0 ? `env(safe-area-inset-bottom, ${bottom}px)` : "0";
+  cachedSafeAreaCss = `${t} 0 ${b} 0`;
+  return cachedSafeAreaCss;
 }
 
 export default webApp;

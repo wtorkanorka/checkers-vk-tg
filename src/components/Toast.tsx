@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 type ToastProps = {
   message: string;
   visible: boolean;
@@ -11,7 +13,7 @@ const TYPE_STYLES: Record<'success' | 'error' | 'info', string> = {
   info: 'bg-blue-900 text-blue-100 border-blue-700',
 };
 
-export default function Toast({ message, visible, type = 'info', onClose }: ToastProps) {
+function Toast({ message, visible, type = 'info', onClose }: ToastProps) {
   if (!visible) return null;
 
   return (
@@ -28,3 +30,5 @@ export default function Toast({ message, visible, type = 'info', onClose }: Toas
     </div>
   );
 }
+
+export default memo(Toast);

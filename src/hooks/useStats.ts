@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { supabase, hasSupabaseConfig } from '../api/supabaseClient';
 import { logger } from '../utils/logger';
 
@@ -101,5 +101,5 @@ export function useStats() {
     };
   }, []);
 
-  return { stats, loading, error };
+  return useMemo(() => ({ stats, loading, error }), [stats, loading, error]);
 }

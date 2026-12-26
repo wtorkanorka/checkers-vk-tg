@@ -1,15 +1,26 @@
 import { useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useGame } from '../hooks/useGame';
+import { useGameStore } from '../store/gameStore';
 import { webApp } from '../telegram/webApp';
 
+const resultLabels: Record<'win' | 'loss' | 'draw', string> = {
+  win: 'Победа!',
+  loss: 'Поражение',
+  draw: 'Ничья',
+};
+
+const resultColors: Record<'win' | 'loss' | 'draw', string> = {
+  win: 'text-green-700 bg-green-50 border-green-200',
+  loss: 'text-red-700 bg-red-50 border-red-200',
+  draw: 'text-amber-700 bg-amber-50 border-amber-200',
+};
+
 export default function ResultScreen() {
-  const {
-    state,
-    level,
-    startGame,
-    finishGame,
-  } = useGame();
+  const status = useGameStore((s) => s.state.status);
+  const moveNumber = useGameStore((s) => s.state.moveNumber);
+  const level = useGameStore((s) => s.level);
+  const startGame = useGameStore((s) => s.startGame);
+  const finishGame = useGameStore((s) => s.finishGame);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -17,16 +28,16 @@ export default function ResultScreen() {
     webApp.showBackButton(true, () => navigate('/'));
   }, [navigate]);
 
-  // Записать результат при первом отображении
+  // Записать результат при первом отображении (повторное сохранение отсекается в сторе)
   useEffect(() => {
-    if (state.status !== 'in_progress') {
+    if (status !== 'in_progress') {
       const result =
-        state.status === 'white_wins' ? 'win'
-        : state.status === 'black_wins' ? 'loss'
+        status === 'white_wins' ? 'win'
+        : status === 'black_wins' ? 'loss'
         : 'draw';
-      finishGame(result);
+      void finishGame(result);
     }
-  }, [state.status, finishGame]);
+  }, [status, finishGame]);
 
   const handlePlayAgain = useCallback(async () => {
     await startGame(level);
@@ -37,21 +48,9 @@ export default function ResultScreen() {
     navigate('/');
   }, [navigate]);
 
-  const resultLabels: Record<'win' | 'loss' | 'draw', string> = {
-    win: 'Победа!',
-    loss: 'Поражение',
-    draw: 'Ничья',
-  };
-
-  const resultColors: Record<'win' | 'loss' | 'draw', string> = {
-    win: 'text-green-700 bg-green-50 border-green-200',
-    loss: 'text-red-700 bg-red-50 border-red-200',
-    draw: 'text-amber-700 bg-amber-50 border-amber-200',
-  };
-
   const resultType =
-    state.status === 'white_wins' ? 'win'
-    : state.status === 'black_wins' ? 'loss'
+    status === 'white_wins' ? 'win'
+    : status === 'black_wins' ? 'loss'
     : 'draw';
 
   return (
@@ -70,7 +69,7 @@ export default function ResultScreen() {
         >
           <h2 className="text-2xl font-bold mb-2">{resultLabels[resultType]}</h2>
           <p className="text-sm mb-4">
-            Ходов: {state.moveNumber}
+            Ходов: {moveNumber}
           </p>
         </div>
 

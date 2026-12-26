@@ -1,3 +1,6 @@
+import { memo } from 'react';
+import type { ReactNode } from 'react';
+
 type TableColumn = {
   key: string;
   label: string;
@@ -11,7 +14,7 @@ type TableProps<T> = {
   rowClassName?: (row: T) => string;
 };
 
-export default function Table<T>({ columns, data, highlightRow, rowClassName }: TableProps<T>) {
+function TableComponent<T>({ columns, data, highlightRow, rowClassName }: TableProps<T>) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left border-collapse">
@@ -37,7 +40,7 @@ export default function Table<T>({ columns, data, highlightRow, rowClassName }: 
               >
                 {columns.map((col) => (
                   <td key={col.key} className="py-2 px-3 text-sm text-gray-800" style={{ textAlign: 'center' }}>
-                    {(row as any)[col.key]}
+                    {(row as Record<string, ReactNode>)[col.key]}
                   </td>
                 ))}
               </tr>
@@ -48,3 +51,7 @@ export default function Table<T>({ columns, data, highlightRow, rowClassName }: 
     </div>
   );
 }
+
+const Table = memo(TableComponent) as typeof TableComponent;
+
+export default Table;

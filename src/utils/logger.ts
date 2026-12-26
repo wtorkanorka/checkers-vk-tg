@@ -53,6 +53,7 @@ class Logger {
   private entries: LogEntry[] = [];
   private listeners: Set<LogListener> = new Set();
   private readonly maxEntries = 500;
+  private nextId = 0;
 
   // Флаг защиты от рекурсии
   private isLogging = false;
@@ -75,7 +76,7 @@ class Logger {
     try {
       const source = stack ? extractSource(stack) : undefined;
       const entry: LogEntry = {
-        id: crypto.randomUUID(),
+        id: String(++this.nextId),
         level,
         message: String(message),
         stack,
@@ -93,14 +94,12 @@ class Logger {
   }
 
   log(message: unknown, ...optionalParams: unknown[]) {
-    const stack = new Error().stack;
-    this.add("log", String(message), stack);
+    this.add("log", String(message));
     originalConsole.log(message, ...optionalParams); // Используем оригинал
   }
 
   info(message: unknown, ...optionalParams: unknown[]) {
-    const stack = new Error().stack;
-    this.add("info", String(message), stack);
+    this.add("info", String(message));
     originalConsole.info(message, ...optionalParams); // Используем оригинал
   }
 
