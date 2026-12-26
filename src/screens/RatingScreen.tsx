@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { getGroupRating, type RatingRow } from '../api/reports';
+import { getErrorMessage } from '../utils/errorMessage';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 import Card from '../components/Card';
 import Table from '../components/Table';
@@ -31,7 +32,7 @@ export default function RatingScreen() {
         const data = await getGroupRating();
         setRating(data);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = getErrorMessage(err);
         setError(msg);
         show('Не удалось загрузить рейтинг', 'error');
       } finally {

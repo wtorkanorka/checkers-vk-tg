@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../api/supabaseClient';
 import { signInWithTelegram } from '../api/auth';
+import { getErrorMessage } from '../utils/errorMessage';
 
 export type AppUser = {
   id: string;
@@ -80,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } catch (err) {
       console.error('[Auth] signIn failed:', err);
-      setAuthError(err instanceof Error ? err.message : String(err));
+      setAuthError(getErrorMessage(err));
     }
   }, []);
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { getGroupReport, downloadCsv, type GroupRow } from '../api/reports';
+import { getErrorMessage } from '../utils/errorMessage';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 import Card from '../components/Card';
 import Table from '../components/Table';
@@ -49,7 +50,7 @@ export default function ReportScreen() {
         const data = await getGroupReport({ from: period.from, to: period.to });
         setReport(data);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = getErrorMessage(err);
         setError(msg);
         show('Не удалось загрузить отчёт', 'error');
       } finally {
@@ -73,7 +74,7 @@ export default function ReportScreen() {
       URL.revokeObjectURL(url);
       show('CSV файл скачан', 'success');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = getErrorMessage(err);
       setError(msg);
       show('Не удалось скачать CSV', 'error');
     } finally {

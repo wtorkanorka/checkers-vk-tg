@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { supabase, hasSupabaseConfig } from '../api/supabaseClient';
 import { logger } from '../utils/logger';
+import { getErrorMessage } from '../utils/errorMessage';
 
 export type Stats = {
   totalGames: number;
@@ -93,10 +94,10 @@ export function useStats() {
       } catch (err) {
         logger.error(
           'Stats: fetch failed',
-          err instanceof Error ? `${err.message}\n${err.stack}` : String(err),
+          err instanceof Error ? `${err.message}\n${err.stack}` : getErrorMessage(err),
         );
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
+          setError(getErrorMessage(err));
         }
       } finally {
         if (!cancelled) setLoading(false);
