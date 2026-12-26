@@ -59,9 +59,14 @@ function fallbackDownload(url: string, fileName?: string) {
   const a = document.createElement("a");
   a.href = url;
   a.download = fileName || "download";
+  a.style.display = "none";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+function isHttpsUrl(url: string): boolean {
+  return /^https:\/\//i.test(url);
 }
 
 function isTelegramAvailable(): boolean {
@@ -110,11 +115,21 @@ function createReal(): WebAppInterface {
       };
     },
     downloadFile(url, file_name) {
-      if (typeof tg.downloadFile === "function") {
-        tg.downloadFile({ url, file_name });
-      } else {
-        fallbackDownload(url, file_name);
+      // WebApp.downloadFile поддерживает только https-URL: blob:/data: он отклоняет,
+      // причём в telegram-web-app.js при этом падает ReferenceError "url is not defined".
+      // Для blob-URL (сгенерированные файлы) скачиваем через <a download>.
+      if (typeof tg.downloadFile === "function" && isHttpsUrl(url)) {
+        try {
+          tg.downloadFile({ url, file_name });
+          return;
+        } catch (err) {
+          console.warn(
+            "[telegram/webApp] downloadFile failed, using fallback",
+            err,
+          );
+        }
       }
+      fallbackDownload(url, file_name);
     },
     setHeaderColor(color) {
       try {

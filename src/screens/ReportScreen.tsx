@@ -71,7 +71,8 @@ export default function ReportScreen() {
         new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       );
       webApp.downloadFile(url, 'group_report.csv');
-      URL.revokeObjectURL(url);
+      // Освобождаем blob-URL с задержкой, чтобы браузер успел начать скачивание.
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
       show('CSV файл скачан', 'success');
     } catch (err) {
       const msg = getErrorMessage(err);

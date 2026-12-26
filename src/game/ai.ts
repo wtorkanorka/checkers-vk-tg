@@ -141,10 +141,12 @@ function applyMoveBoard(board: Board, move: Move): Board {
     next[captured - 1] = null;
   }
   // Превращение в дамку на последнем ряду.
+  // Важно: создаём новый объект, а не мутируем cell — иначе шашка «превращается»
+  // в исходной доске и в других ветках поиска (и ИИ начинает ходить ею как дамкой).
   const { row } = toCoordsOf(move.to);
   const lastRow = cell.color === 'white' ? 7 : 0;
-  if (!cell.king && row === lastRow) cell.king = true;
-  next[move.to - 1] = cell;
+  next[move.to - 1] =
+    !cell.king && row === lastRow ? { color: cell.color, king: true } : cell;
   return next;
 }
 

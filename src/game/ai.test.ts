@@ -72,3 +72,42 @@ describe('evaluate импликации', () => {
     expect(true).toBe(true);
   });
 });
+
+describe('chooseMove: поиск не должен мутировать доску', () => {
+  function emptyBoard(): Board {
+    return new Array(32).fill(null);
+  }
+
+  it('не превращает шашку в дамку в исходной доске во время поиска', async () => {
+    const board = emptyBoard();
+    board[5] = { color: 'black', king: false }; // поле 6, ряд 1 — может дойти до последнего ряда
+    board[31] = { color: 'white', king: false }; // поле 32
+    const snapshot = JSON.stringify(board);
+
+    await chooseMove(board, 'black', 4, 2000);
+
+    expect(JSON.stringify(board)).toBe(snapshot);
+    expect(board[5]?.king).toBe(false);
+  });
+
+  it('не возвращает ход дамки для простой шашки (ход легален для исходной позиции)', async () => {
+    const board = emptyBoard();
+    board[5] = { color: 'black', king: false }; // поле 6
+    board[31] = { color: 'white', king: false }; // поле 32
+    const legalBefore = getLegalMoves(board, 'black');
+
+    const move = await chooseMove(board, 'black', 4, 2000);
+
+    const isLegal = legalBefore.some(
+      (m) => m.from === move.from && m.to === move.to && m.captures.length === move.captures.length,
+    );
+    expect(isLegal).toBe(true);
+
+    const movedPiece = board[move.from - 1];
+    if (movedPiece && !movedPiece.king && move.captures.length === 0) {
+      const rowFrom = Math.floor((move.from - 1) / 4);
+      const rowTo = Math.floor((move.to - 1) / 4);
+      expect(Math.abs(rowTo - rowFrom)).toBe(1);
+    }
+  });
+});

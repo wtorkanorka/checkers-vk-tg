@@ -136,16 +136,39 @@ export const useGameStore = create<GameStore>((set, get) => ({
   isGameStarted: false,
 
   applyAiMove: (move) => {
-    set((prev) => {
-      const next = applyMove(prev.state, move);
-      return {
-        state: next,
-        selectedField: null,
-        durationSec:
-          next.status !== 'in_progress'
-            ? Math.floor((performance.now() - startTime) / 1000)
-            : 0,
-      };
+    const prev = get();
+    // Устаревший ответ воркера (например, уже начата новая партия) — игнорируем.
+    if (getCurrentSide(prev.state) !== 'black') {
+      console.warn('[gameStore] Ignoring stale AI move', { move });
+      return;
+    }
+
+    const legalMoves = getLegalMoves(getBoard(prev.state), 'black');
+    const isLegal = legalMoves.some(
+      (m) =>
+        m.from === move.from &&
+        m.to === move.to &&
+        m.captures.length === move.captures.length,
+    );
+
+    let appliedMove = move;
+    if (!isLegal) {
+      console.error('[gameStore] AI returned illegal move, using fallback', { move });
+      if (legalMoves.length === 0) {
+        set({ isAiThinking: false });
+        return;
+      }
+      appliedMove = legalMoves[0];
+    }
+
+    const next = applyMove(prev.state, appliedMove);
+    set({
+      state: next,
+      selectedField: null,
+      durationSec:
+        next.status !== 'in_progress'
+          ? Math.floor((performance.now() - startTime) / 1000)
+          : 0,
     });
   },
 
