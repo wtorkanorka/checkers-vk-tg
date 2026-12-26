@@ -17,6 +17,7 @@ import {
 import { enqueue, setupOfflineQueue, type QueuedGame } from '../storage/offlineQueue';
 
 export type GameResultValue = 'win' | 'loss' | 'draw';
+export type GameMode = 'ai' | 'hotseat';
 
 type AiWorker = Worker & {
   postMessage: (msg: { board: ReturnType<typeof getBoard>; side: string; depth: number }) => void;
@@ -25,11 +26,13 @@ type AiWorker = Worker & {
 type GameStore = {
   state: GameState;
   level: GameLevel;
+  mode: GameMode;
   selectedField: number | null;
   isAiThinking: boolean;
   durationSec: number;
   isGameStarted: boolean;
   startGame: (level: GameLevel) => Promise<void>;
+  startLocalGame: () => Promise<void>;
   selectField: (field: number) => void;
   makeAIMove: () => Promise<void>;
   getHint: () => Move | null;
@@ -130,6 +133,7 @@ async function persistResult(result: GameResultValue) {
 export const useGameStore = create<GameStore>((set, get) => ({
   state: createGameState(),
   level: 2,
+  mode: 'ai',
   selectedField: null,
   isAiThinking: false,
   durationSec: 0,
@@ -138,7 +142,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   applyAiMove: (move) => {
     const prev = get();
     // Устаревший ответ воркера (например, уже начата новая партия) — игнорируем.
-    if (getCurrentSide(prev.state) !== 'black') {
+    if (prev.mode !== 'ai' || getCurrentSide(prev.state) !== 'black') {
       console.warn('[gameStore] Ignoring stale AI move', { move });
       return;
     }
@@ -180,6 +184,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     gameId = null;
 
     set({
+      mode: 'ai',
       level: newLevel,
       state: createGameState(),
       selectedField: null,
@@ -190,6 +195,35 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     try {
       const data = await createGame(newLevel);
+      gameId = data.id;
+    } catch (err) {
+      gameId = `offline-${crypto.randomUUID()}`;
+      console.warn('[useGame] Игра офлайн:', err);
+    }
+  },
+
+  startLocalGame: async () => {
+    initOfflineQueue();
+    sessionId += 1;
+    lastSavedResultKey = null;
+    startTime = performance.now();
+    gameId = null;
+
+    // Для локальной игры 1 на 1 уровень не используется; в БД пишем 2 (валидное значение)
+    const localLevel: GameLevel = 2;
+
+    set({
+      mode: 'hotseat',
+      level: localLevel,
+      state: createGameState(),
+      selectedField: null,
+      isAiThinking: false,
+      durationSec: 0,
+      isGameStarted: true,
+    });
+
+    try {
+      const data = await createGame(localLevel);
       gameId = data.id;
     } catch (err) {
       gameId = `offline-${crypto.randomUUID()}`;
@@ -215,7 +249,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
               ? Math.floor((performance.now() - startTime) / 1000)
               : 0,
         });
-        if (next.status === 'in_progress' && getCurrentSide(next) === 'black') {
+        if (
+          get().mode === 'ai' &&
+          next.status === 'in_progress' &&
+          getCurrentSide(next) === 'black'
+        ) {
           void get().makeAIMove();
         }
         return;
@@ -233,7 +271,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   makeAIMove: async () => {
-    const { state, level } = get();
+    const { state, level, mode } = get();
+    if (mode !== 'ai') return;
     const side = getCurrentSide(state);
     if (side !== 'black') return;
 

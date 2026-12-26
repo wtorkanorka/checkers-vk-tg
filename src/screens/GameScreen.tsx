@@ -17,7 +17,9 @@ export default function GameScreen() {
     isAiThinking,
     durationSec,
     level,
+    mode,
     startGame,
+    startLocalGame,
     selectField,
     getHint,
     surrender,
@@ -95,13 +97,17 @@ export default function GameScreen() {
   const handlePlayAgain = useCallback(async () => {
     try {
       log('GameScreen: play again initiated');
-      await startGame(level);
+      if (mode === 'hotseat') {
+        await startLocalGame();
+      } else {
+        await startGame(level);
+      }
       log('GameScreen: new game started');
     } catch (err) {
       error('GameScreen: start game error', err instanceof Error ? err.stack : String(err));
       show("Не удалось начать новую игру.", "error");
     }
-  }, [startGame, level, show, log, error]);
+  }, [mode, startGame, startLocalGame, level, show, log, error]);
 
   const handleMenu = useCallback(() => {
     log('GameScreen: navigate to menu');
@@ -109,9 +115,13 @@ export default function GameScreen() {
   }, [navigate, log]);
 
   const sideText =
-    state.sideToMove === "white"
-      ? "Ваш ход (белые)"
-      : "Ход компьютера (чёрные)";
+    mode === 'hotseat'
+      ? state.sideToMove === 'white'
+        ? 'Ход белых (игрок 1)'
+        : 'Ход чёрных (игрок 2)'
+      : state.sideToMove === "white"
+        ? "Ваш ход (белые)"
+        : "Ход компьютера (чёрные)";
 
   const showResult = state.status !== "in_progress";
 
@@ -125,7 +135,9 @@ export default function GameScreen() {
       }}
     >
       <div className="w-full max-w-md sm:max-w-lg lg:max-w-xl mx-auto">
-        <h1 className="text-lg font-bold mb-2">Русские шашки</h1>
+        <h1 className="text-lg font-bold mb-2">
+          {mode === 'hotseat' ? 'Русские шашки — игра вдвоём' : 'Русские шашки'}
+        </h1>
         <div className="text-sm mb-4">
           {sideText}
           {isAiThinking ? " — думает…" : ""}
@@ -138,28 +150,39 @@ export default function GameScreen() {
           onSquareClick={handleSquareClick}
         />
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <button
-            onClick={handleHint}
-            disabled={isAiThinking}
-            className="py-2 border border-gray-300 rounded text-sm font-medium disabled:opacity-50"
-          >
-            Подсказка
-          </button>
-          <button
-            onClick={handleSurrender}
-            disabled={isAiThinking}
-            className="py-2 border border-red-300 text-red-700 rounded text-sm font-medium disabled:opacity-50"
-          >
-            Сдаться
-          </button>
-          <button
-            onClick={handleMenu}
-            className="py-2 border border-gray-300 rounded text-sm font-medium"
-          >
-            В меню
-          </button>
-        </div>
+        {mode === 'ai' ? (
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <button
+              onClick={handleHint}
+              disabled={isAiThinking}
+              className="py-2 border border-gray-300 rounded text-sm font-medium disabled:opacity-50"
+            >
+              Подсказка
+            </button>
+            <button
+              onClick={handleSurrender}
+              disabled={isAiThinking}
+              className="py-2 border border-red-300 text-red-700 rounded text-sm font-medium disabled:opacity-50"
+            >
+              Сдаться
+            </button>
+            <button
+              onClick={handleMenu}
+              className="py-2 border border-gray-300 rounded text-sm font-medium"
+            >
+              В меню
+            </button>
+          </div>
+        ) : (
+          <div className="mt-4">
+            <button
+              onClick={handleMenu}
+              className="w-full py-2 border border-gray-300 rounded text-sm font-medium"
+            >
+              В меню
+            </button>
+          </div>
+        )}
 
         {showResult && (
           <GameResult
@@ -174,6 +197,7 @@ export default function GameScreen() {
             durationSec={durationSec}
             onPlayAgain={handlePlayAgain}
             onMenu={handleMenu}
+            mode={mode}
           />
         )}
       </div>

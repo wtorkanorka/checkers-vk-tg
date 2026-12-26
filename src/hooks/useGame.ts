@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
-import { useGameStore, type GameResultValue } from '../store/gameStore';
+import {
+  useGameStore,
+  type GameMode,
+  type GameResultValue,
+} from '../store/gameStore';
 import { getBoard, type GameState } from '../game/gameState';
 import { getLegalMoves, type Move } from '../game/rules';
 import type { GameLevel } from '../api/games';
@@ -13,7 +17,9 @@ export type UseGameResult = {
   isAiThinking: boolean;
   durationSec: number;
   level: GameLevel;
+  mode: GameMode;
   startGame: (level: GameLevel) => Promise<void>;
+  startLocalGame: () => Promise<void>;
   selectField: (field: number) => void;
   makeAIMove: () => Promise<void>;
   getHint: () => Move | null;
@@ -26,10 +32,12 @@ const EMPTY_MOVES: Move[] = [];
 export function useGame(): UseGameResult {
   const state = useGameStore((s) => s.state);
   const level = useGameStore((s) => s.level);
+  const mode = useGameStore((s) => s.mode);
   const selectedField = useGameStore((s) => s.selectedField);
   const isAiThinking = useGameStore((s) => s.isAiThinking);
   const durationSec = useGameStore((s) => s.durationSec);
   const startGame = useGameStore((s) => s.startGame);
+  const startLocalGame = useGameStore((s) => s.startLocalGame);
   const selectField = useGameStore((s) => s.selectField);
   const makeAIMove = useGameStore((s) => s.makeAIMove);
   const getHint = useGameStore((s) => s.getHint);
@@ -59,7 +67,9 @@ export function useGame(): UseGameResult {
       isAiThinking,
       durationSec,
       level,
+      mode,
       startGame,
+      startLocalGame,
       selectField,
       makeAIMove,
       getHint,
@@ -75,7 +85,9 @@ export function useGame(): UseGameResult {
       isAiThinking,
       durationSec,
       level,
+      mode,
       startGame,
+      startLocalGame,
       selectField,
       makeAIMove,
       getHint,

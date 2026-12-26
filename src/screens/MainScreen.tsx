@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLogger } from '../hooks/useLogger';
+import { useGameStore } from '../store/gameStore';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 
 export default function MainScreen() {
   const { user, isTeacher } = useAuth();
   const { show } = useToast();
   const { log, error } = useLogger();
+  const startLocalGame = useGameStore((s) => s.startLocalGame);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -30,6 +32,13 @@ export default function MainScreen() {
     log('MainScreen: navigate to /levels');
     navigate('/levels');
   }, [navigate, log]);
+
+  const handlePlayLocal = useCallback(() => {
+    log('MainScreen: starting local 2-player game');
+    void startLocalGame().then(() => {
+      navigate('/game');
+    });
+  }, [startLocalGame, navigate, log]);
 
   const handleRules = useCallback(() => {
     log('MainScreen: navigate to /rules');
@@ -76,6 +85,10 @@ export default function MainScreen() {
 
         <button onClick={handlePlay} className="w-full py-3 mb-3 bg-blue-600 text-white rounded font-medium">
           Играть с компьютером
+        </button>
+
+        <button onClick={handlePlayLocal} className="w-full py-3 mb-3 border border-blue-600 bg-blue-50 text-blue-800 rounded font-medium">
+          Играть вдвоём (1 на 1)
         </button>
 
         <button onClick={handlePuzzles} className="w-full py-3 mb-3 border border-gray-300 rounded font-medium">
