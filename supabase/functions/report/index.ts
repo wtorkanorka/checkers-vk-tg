@@ -23,6 +23,17 @@ function corsHeaders(origin: string | null) {
   };
 }
 
+/**
+ * YYYY-MM-DD → начало/конец дня в UTC.
+ * Без этого "to" трактуется как полночь, и партии за выбранный последний день не попадают в отчёт.
+ */
+function normalizeDate(value: string, endOfDay: boolean): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return endOfDay ? `${value}T23:59:59.999Z` : `${value}T00:00:00.000Z`;
+  }
+  return value;
+}
+
 serve(async (req) => {
   const origin = req.headers.get("origin");
   console.log("[report] request", { method: req.method, origin });
@@ -154,9 +165,11 @@ serve(async (req) => {
           },
         );
       }
+      const pFrom = normalizeDate(from, false);
+      const pTo = normalizeDate(to, true);
       const { data, error } = await supabaseAdmin.rpc("get_group_report", {
-        p_from: from,
-        p_to: to,
+        p_from: pFrom,
+        p_to: pTo,
       });
       if (error) {
         console.error("[report] rpc get_group_report failed:", error.message);
@@ -166,6 +179,8 @@ serve(async (req) => {
         count: Array.isArray(data) ? data.length : 0,
         from,
         to,
+        pFrom,
+        pTo,
       });
       return new Response(JSON.stringify(data || []), {
         status: 200,
@@ -190,8 +205,8 @@ serve(async (req) => {
         );
       }
       const { data, error } = await supabaseAdmin.rpc("get_group_report_csv", {
-        p_from: from,
-        p_to: to,
+        p_from: normalizeDate(from, false),
+        p_to: normalizeDate(to, true),
       });
       if (error) {
         console.error("[report] rpc get_group_report_csv failed:", error.message);
@@ -207,6 +222,72 @@ serve(async (req) => {
           ...corsHeaders(req.headers.get("origin")),
         },
       });
+    }
+
+    // CSV через HTTPS-ссылку: Telegram WebApp.downloadFile умеет скачивать только https-URL.
+    // Файл кладём в приватный bucket reports и возвращаем подписанную ссылку.
+    if (type === "csv-link") {
+      if (!from || !to) {
+        return new Response(
+          JSON.stringify({ error: "Missing period (from, to)" }),
+          {
+            status: 400,
+            headers: {
+              "Content-Type": "application/json",
+              ...corsHeaders(req.headers.get("origin")),
+            },
+          },
+        );
+      }
+      const { data, error } = await supabaseAdmin.rpc("get_group_report_csv", {
+        p_from: normalizeDate(from, false),
+        p_to: normalizeDate(to, true),
+      });
+      if (error) {
+        console.error("[report] rpc get_group_report_csv failed:", error.message);
+        throw error;
+      }
+      const csv = "\uFEFF" + (data || ""); // BOM для Excel
+      const filePath = `${user.id}/group_report.csv`;
+
+      const { error: uploadError } = await supabaseAdmin.storage
+        .from("reports")
+        .upload(filePath, new Blob([csv], { type: "text/csv;charset=utf-8" }), {
+          contentType: "text/csv; charset=utf-8",
+          upsert: true,
+        });
+      if (uploadError) {
+        console.error("[report] storage upload failed:", uploadError.message);
+        throw uploadError;
+      }
+
+      const { data: signed, error: signError } = await supabaseAdmin.storage
+        .from("reports")
+        .createSignedUrl(filePath, 600, { download: "group_report.csv" });
+      if (signError || !signed?.signedUrl) {
+        console.error(
+          "[report] createSignedUrl failed:",
+          signError?.message ?? "no url",
+        );
+        throw signError ?? new Error("Failed to create signed URL");
+      }
+
+      console.log("[report] csv link generated", {
+        length: csv.length,
+        from,
+        to,
+        filePath,
+      });
+      return new Response(
+        JSON.stringify({ url: signed.signedUrl, file_name: "group_report.csv" }),
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            ...corsHeaders(req.headers.get("origin")),
+          },
+        },
+      );
     }
 
     return new Response(JSON.stringify({ error: "Unknown type" }), {

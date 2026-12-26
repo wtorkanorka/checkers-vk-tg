@@ -120,19 +120,34 @@ export async function getGroupReport(period: ReportPeriod): Promise<GroupRow[]> 
   return data;
 }
 
-/** CSV отчёта (только teacher). Возвращает текст CSV. */
-export async function downloadCsv(period: ReportPeriod): Promise<string> {
-  const response = await callReportFunction({ type: 'csv', from: period.from, to: period.to });
+export type CsvLink = {
+  url: string;
+  file_name: string;
+};
+
+/**
+ * CSV отчёта (только teacher): возвращает HTTPS-ссылку на файл.
+ * Нужна, чтобы работал нативный Telegram WebApp.downloadFile (он поддерживает только https-URL).
+ */
+export async function getReportCsvLink(period: ReportPeriod): Promise<CsvLink> {
+  const response = await callReportFunction({
+    type: 'csv-link',
+    from: period.from,
+    to: period.to,
+  });
   if (!response.ok) {
     const errorBody = await response.text();
-    logger.error('Reports API: downloadCsv failed', {
+    logger.error('Reports API: getReportCsvLink failed', {
       status: response.status,
       body: errorBody.slice(0, 500),
     });
     throw new Error(`CSV failed: ${response.status} ${errorBody}`);
   }
-  const csv = await response.text();
-  logger.info('Reports API: downloadCsv succeeded', { length: csv.length });
-  return csv;
+  const data: CsvLink = await response.json();
+  logger.info('Reports API: getReportCsvLink succeeded', {
+    url: data.url,
+    file_name: data.file_name,
+  });
+  return data;
 }
 

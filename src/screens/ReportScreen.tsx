@@ -2,7 +2,7 @@ import { useEffect, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
-import { getGroupReport, downloadCsv, type GroupRow } from '../api/reports';
+import { getGroupReport, getReportCsvLink, type GroupRow } from '../api/reports';
 import { getErrorMessage } from '../utils/errorMessage';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 import Card from '../components/Card';
@@ -66,13 +66,13 @@ export default function ReportScreen() {
     if (!period.from || !period.to) return;
     try {
       setLoading(true);
-      const csv = await downloadCsv({ from: period.from, to: period.to });
-      const url = URL.createObjectURL(
-        new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-      );
-      webApp.downloadFile(url, 'group_report.csv');
-      // Освобождаем blob-URL с задержкой, чтобы браузер успел начать скачивание.
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const { url, file_name } = await getReportCsvLink({
+        from: period.from,
+        to: period.to,
+      });
+      // url — https-ссылка (Supabase Storage signed URL), её поддерживает
+      // нативный Telegram WebApp.downloadFile (показывает диалог сохранения).
+      webApp.downloadFile(url, file_name);
       show('CSV файл скачан', 'success');
     } catch (err) {
       const msg = getErrorMessage(err);
