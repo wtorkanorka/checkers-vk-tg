@@ -265,17 +265,35 @@ serve(async (req) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
+    const telegramIdNum = parseInt(telegramId, 10);
+
     // Ищем существующего пользователя в Supabase Auth
     const { data: usersList, error: listError } = await supabaseAdmin.auth.admin.listUsers();
     let authUserId: string | null = null;
+    let existingMetadata: Record<string, unknown> = {};
 
     if (listError) {
       console.error("[auth] listUsers failed:", listError.message);
     } else if (usersList) {
       const existing = usersList.users.find((u) => u.email === email);
-      if (existing) authUserId = existing.id;
+      if (existing) {
+        authUserId = existing.id;
+        existingMetadata = (existing.user_metadata ?? {}) as Record<string, unknown>;
+      }
     }
     console.log("[auth] existing auth user lookup", { found: Boolean(authUserId) });
+
+    // Роль берём из public.users (по умолчанию student; teacher выдаётся в БД)
+    const { data: profileRow, error: profileError } = await supabaseAdmin
+      .from("users")
+      .select("role")
+      .eq("telegram_id", telegramIdNum)
+      .maybeSingle();
+    if (profileError) {
+      console.error("[auth] users role lookup failed:", profileError.message);
+    }
+    const role = profileRow?.role === "teacher" ? "teacher" : "student";
+    console.log("[auth] resolved role", { role });
 
     // Генерируем временный пароль для каждого входа
     const tempPassword = "tg_" + crypto.randomUUID();
@@ -289,7 +307,7 @@ serve(async (req) => {
           telegram_id: telegramId,
           display_name: displayName,
           username,
-          role: "student",
+          role,
         },
         email_confirm: true,
       });
@@ -306,6 +324,13 @@ serve(async (req) => {
       // Пользователь существует — обновляем пароль, чтобы клиент мог войти
       const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(authUserId, {
         password: tempPassword,
+        user_metadata: {
+          ...existingMetadata,
+          telegram_id: telegramId,
+          display_name: displayName,
+          username,
+          role,
+        },
       });
       if (updateError) {
         console.error("[auth] updateUser password failed:", updateError.message);
@@ -321,9 +346,10 @@ serve(async (req) => {
         .upsert(
           {
             id: authUserId,
-            telegram_id: parseInt(telegramId, 10),
+            telegram_id: telegramIdNum,
             display_name: displayName,
-            role: "student",
+            // role не передаём: при конфликте существующая роль (например, teacher) сохраняется,
+            // а для новой строки сработает DEFAULT 'student'
           },
           { onConflict: "telegram_id" },
         );
@@ -350,9 +376,9 @@ serve(async (req) => {
         password: tempPassword,
         user: {
           id: authUserId,
-          telegram_id: parseInt(telegramId, 10),
+          telegram_id: telegramIdNum,
           display_name: displayName,
-          role: "student",
+          role,
         },
       }),
       {
