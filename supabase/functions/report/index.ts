@@ -1,8 +1,18 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SUPABASE_SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE")!;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+// Supabase автоматически прокидывает SUPABASE_SERVICE_ROLE_KEY;
+// старое имя SUPABASE_SERVICE_ROLE оставлено для совместимости.
+const SUPABASE_SERVICE_ROLE =
+  Deno.env.get("SUPABASE_SERVICE_ROLE") ??
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+  "";
+
+console.log("[report] env check", {
+  hasSupabaseUrl: Boolean(SUPABASE_URL),
+  hasServiceRole: Boolean(SUPABASE_SERVICE_ROLE),
+});
 
 function corsHeaders(origin: string | null) {
   return {
@@ -14,16 +24,34 @@ function corsHeaders(origin: string | null) {
 }
 
 serve(async (req) => {
+  const origin = req.headers.get("origin");
+  console.log("[report] request", { method: req.method, origin });
+
   // CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", {
-      headers: corsHeaders(req.headers.get("origin")),
+      headers: corsHeaders(origin),
     });
   }
 
   try {
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE) {
+      console.error("[report] server misconfigured: missing env vars", {
+        hasSupabaseUrl: Boolean(SUPABASE_URL),
+        hasServiceRole: Boolean(SUPABASE_SERVICE_ROLE),
+      });
+      return new Response(
+        JSON.stringify({ error: "Server misconfigured: missing env vars" }),
+        {
+          status: 500,
+          headers: { "Content-Type": "application/json", ...corsHeaders(origin) },
+        },
+      );
+    }
+
     const authHeader = req.headers.get("Authorization");
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      console.warn("[report] missing Authorization header");
       return new Response(JSON.stringify({ error: "Missing authorization" }), {
         status: 401,
         headers: {
@@ -46,6 +74,7 @@ serve(async (req) => {
       error: authError,
     } = await supabaseAdmin.auth.getUser(jwt);
     if (authError || !user) {
+      console.warn("[report] invalid token:", authError?.message ?? "no user");
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: {
@@ -63,6 +92,7 @@ serve(async (req) => {
       .single();
 
     const role = profile?.role || "student";
+    console.log("[report] user resolved", { userId: user.id, role });
 
     // Парсим тело запроса
     let body: { type?: string; from?: string; to?: string } = {};
@@ -75,11 +105,18 @@ serve(async (req) => {
     const type = body.type || "rating";
     const from = body.from;
     const to = body.to;
+    console.log("[report] request params", { type, from, to, role });
 
     // ── rating: доступно всем авторизованным ──
     if (type === "rating") {
       const { data, error } = await supabaseAdmin.rpc("get_group_rating");
-      if (error) throw error;
+      if (error) {
+        console.error("[report] rpc get_group_rating failed:", error.message);
+        throw error;
+      }
+      console.log("[report] rating rows", {
+        count: Array.isArray(data) ? data.length : 0,
+      });
       return new Response(JSON.stringify(data || []), {
         status: 200,
         headers: {
@@ -91,6 +128,7 @@ serve(async (req) => {
 
     // ── report и csv: только для teacher ──
     if (role !== "teacher") {
+      console.warn("[report] forbidden: teacher role required", { role });
       return new Response(
         JSON.stringify({ error: "Forbidden: teacher role required" }),
         {
@@ -120,7 +158,15 @@ serve(async (req) => {
         p_from: from,
         p_to: to,
       });
-      if (error) throw error;
+      if (error) {
+        console.error("[report] rpc get_group_report failed:", error.message);
+        throw error;
+      }
+      console.log("[report] report rows", {
+        count: Array.isArray(data) ? data.length : 0,
+        from,
+        to,
+      });
       return new Response(JSON.stringify(data || []), {
         status: 200,
         headers: {
@@ -147,8 +193,12 @@ serve(async (req) => {
         p_from: from,
         p_to: to,
       });
-      if (error) throw error;
+      if (error) {
+        console.error("[report] rpc get_group_report_csv failed:", error.message);
+        throw error;
+      }
       const csv = "\uFEFF" + (data || ""); // BOM для Excel
+      console.log("[report] csv generated", { length: csv.length, from, to });
       return new Response(csv, {
         status: 200,
         headers: {
@@ -167,6 +217,10 @@ serve(async (req) => {
       },
     });
   } catch (err) {
+    console.error(
+      "[report] unhandled error:",
+      err instanceof Error ? err.stack : String(err),
+    );
     return new Response(
       JSON.stringify({
         error: err instanceof Error ? err.message : String(err),

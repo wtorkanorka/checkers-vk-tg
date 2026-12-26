@@ -49,6 +49,31 @@ function extractSource(stack: string): LogSource | undefined {
   return undefined;
 }
 
+function formatDetail(value: unknown): string {
+  if (value instanceof Error) return `${value.name}: ${value.message}`;
+  if (typeof value === "string") return value;
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null ||
+    value === undefined
+  ) {
+    return String(value);
+  }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/** Собирает сообщение с деталями (optionalParams), чтобы они попадали в панель логов. */
+function formatMessage(message: unknown, optionalParams: unknown[]): string {
+  const base = String(message);
+  if (optionalParams.length === 0) return base;
+  return `${base} ${optionalParams.map(formatDetail).join(" ")}`;
+}
+
 class Logger {
   private entries: LogEntry[] = [];
   private listeners: Set<LogListener> = new Set();
@@ -94,24 +119,24 @@ class Logger {
   }
 
   log(message: unknown, ...optionalParams: unknown[]) {
-    this.add("log", String(message));
+    this.add("log", formatMessage(message, optionalParams));
     originalConsole.log(message, ...optionalParams); // Используем оригинал
   }
 
   info(message: unknown, ...optionalParams: unknown[]) {
-    this.add("info", String(message));
+    this.add("info", formatMessage(message, optionalParams));
     originalConsole.info(message, ...optionalParams); // Используем оригинал
   }
 
   warn(message: unknown, ...optionalParams: unknown[]) {
     const stack = new Error().stack;
-    this.add("warn", String(message), stack);
+    this.add("warn", formatMessage(message, optionalParams), stack);
     originalConsole.warn(message, ...optionalParams); // Используем оригинал
   }
 
   error(message: unknown, ...optionalParams: unknown[]) {
     const stack = new Error().stack;
-    this.add("error", String(message), stack);
+    this.add("error", formatMessage(message, optionalParams), stack);
     originalConsole.error(message, ...optionalParams); // Используем оригинал
   }
 

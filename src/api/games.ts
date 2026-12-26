@@ -24,23 +24,32 @@ export async function createGame(level: GameLevel) {
     throw err;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error('Not authenticated');
 
-  const { data, error } = await supabase
-    .from('games')
-    .insert({
-      user_id: user.id,
-      level,
-      started_at: new Date().toISOString(),
-    })
-    .select('id, started_at')
-    .single();
+    const { data, error } = await supabase
+      .from('games')
+      .insert({
+        user_id: user.id,
+        level,
+        started_at: new Date().toISOString(),
+      })
+      .select('id, started_at')
+      .single();
 
-  if (error) throw error;
-  return data;
+    if (error) throw error;
+    logger.info('Games API: game created', { id: data?.id, level, userId: user.id });
+    return data;
+  } catch (err) {
+    logger.error(
+      'Games API: createGame failed',
+      err instanceof Error ? `${err.message}\n${err.stack}` : String(err),
+    );
+    throw err;
+  }
 }
 
 /** Завершает партию: записывает результат и все ходы одной транзакцией. */
@@ -51,7 +60,7 @@ export async function finishGame(
   durationSec: number,
   moves: MoveRecord[],
 ) {
-  logger.log('Games API: finishGame called', { gameId, result, movesCount });
+  logger.log('Games API: finishGame called', { gameId, result, movesCount, durationSec });
 
   if (!hasSupabaseConfig || !supabase) {
     const err = new Error(
@@ -61,39 +70,53 @@ export async function finishGame(
     throw err;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error('Not authenticated');
 
-  // Обновляем игру
-  const { error: updateError } = await supabase
-    .from('games')
-    .update({
+    // Обновляем игру
+    const { error: updateError } = await supabase
+      .from('games')
+      .update({
+        result,
+        moves_count: movesCount,
+        duration_sec: durationSec,
+        finished_at: new Date().toISOString(),
+      })
+      .eq('id', gameId)
+      .eq('user_id', user.id); // RLS + явная проверка владельца
+
+    if (updateError) throw updateError;
+
+    // Пакетная вставка ходов
+    if (moves.length > 0) {
+      const { error: movesError } = await supabase.from('moves').insert(
+        moves.map((m) => ({
+          game_id: gameId,
+          ply: m.ply,
+          from_field: m.from,
+          to_field: m.to,
+          piece: m.piece,
+          captured: m.captured,
+        }))
+      );
+      if (movesError) throw movesError;
+    }
+
+    logger.info('Games API: game finished', {
+      gameId,
       result,
-      moves_count: movesCount,
-      duration_sec: durationSec,
-      finished_at: new Date().toISOString(),
-    })
-    .eq('id', gameId)
-    .eq('user_id', user.id); // RLS + явная проверка владельца
-
-  if (updateError) throw updateError;
-
-  // Пакетная вставка ходов
-  if (moves.length > 0) {
-    const { error: movesError } = await supabase.from('moves').insert(
-      moves.map((m) => ({
-        game_id: gameId,
-        ply: m.ply,
-        from_field: m.from,
-        to_field: m.to,
-        piece: m.piece,
-        captured: m.captured,
-      }))
+      movesCount,
+      movesSaved: moves.length,
+    });
+    return { ok: true };
+  } catch (err) {
+    logger.error(
+      'Games API: finishGame failed',
+      err instanceof Error ? `${err.message}\n${err.stack}` : String(err),
     );
-    if (movesError) throw movesError;
+    throw err;
   }
-
-  return { ok: true };
 }

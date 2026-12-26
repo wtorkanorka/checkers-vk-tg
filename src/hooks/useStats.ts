@@ -32,9 +32,11 @@ export function useStats() {
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) {
+          logger.warn('Stats: user is not authenticated');
           setLoading(false);
           return;
         }
+        logger.log('Stats: loading games for user', { userId: user.id });
 
         const { data, error } = await supabase
           .from('games')
@@ -43,6 +45,7 @@ export function useStats() {
           .not('finished_at', 'is', null);
 
         if (error) throw error;
+        logger.log('Stats: games loaded', { count: data?.length ?? 0 });
 
         const games = data || [];
         const wins = games.filter((g) => g.result === 'win').length;
@@ -85,8 +88,13 @@ export function useStats() {
             avgDuration,
             weeklyActivity,
           });
+          logger.info('Stats: stats ready', { totalGames, wins, winRate, avgDuration });
         }
       } catch (err) {
+        logger.error(
+          'Stats: fetch failed',
+          err instanceof Error ? `${err.message}\n${err.stack}` : String(err),
+        );
         if (!cancelled) {
           setError(err instanceof Error ? err.message : String(err));
         }
