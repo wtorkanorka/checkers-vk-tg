@@ -33,20 +33,86 @@ type TelegramInitUser = {
   photo_url?: string;
 };
 
+/** Декодирует hex-строку (Telegram hash) в байты. */
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.trim();
+  if (clean.length === 0 || clean.length % 2 !== 0 || /[^0-9a-fA-F]/.test(clean)) {
+    throw new Error(`Invalid hex hash: length=${clean.length}`);
+  }
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Приводит initData к каноническому виду.
+ * Telegram WebApp отдаёт строку вида "query_id=...&user=...&auth_date=...&hash=...",
+ * но на случай данных из launch-URL (#tgWebAppData=...&tgWebAppVersion=...) убираем обёртку.
+ */
+function normalizeInitData(raw: string): string {
+  let value = raw.trim();
+  for (let i = 0; i < 4; i++) {
+    if (value.startsWith("#")) {
+      value = value.slice(1);
+      continue;
+    }
+    if (value.startsWith("tgWebAppData=")) {
+      value = value.slice("tgWebAppData=".length);
+      // В launch-URL после закодированного initData идут &tgWebAppVersion=... и т.п.
+      // Внутренние "&" закодированы как %26, поэтому обрезаем по первому сырому "&".
+      const amp = value.indexOf("&");
+      if (amp !== -1) value = value.slice(0, amp);
+      continue;
+    }
+    break;
+  }
+  if (/%3D|%26/i.test(value)) {
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      /* ignore */
+    }
+  }
+  return value;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return bytesToHex(new Uint8Array(digest));
+}
+
+/** Сравнение байтов за постоянное время. */
+function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
 async function validateInitData(
-  initData: string,
+  initDataRaw: string,
   botToken: string,
 ): Promise<{ valid: boolean; user?: TelegramInitUser }> {
   try {
-    console.log("[auth] validateInitData: verifying signature", {
-      initDataLength: initData.length,
-      hasBotToken: Boolean(botToken),
-    });
-
+    const initData = normalizeInitData(initDataRaw);
     const params = new URLSearchParams(initData);
     const hash = params.get("hash");
     if (!hash) {
-      console.warn("[auth] validateInitData: hash is missing");
+      console.warn("[auth] validateInitData: hash is missing", {
+        initDataLength: initData.length,
+        fields: Array.from(params.keys()),
+      });
       return { valid: false };
     }
     params.delete("hash");
@@ -56,38 +122,61 @@ async function validateInitData(
       .sort()
       .join("\n");
 
-    const keyMaterial = await crypto.subtle.importKey(
+    const encoder = new TextEncoder();
+
+    // По документации Telegram:
+    // secret_key = HMAC_SHA256(key="WebAppData", data=bot_token)
+    const webAppDataKey = await crypto.subtle.importKey(
       "raw",
-      new TextEncoder().encode(botToken),
+      encoder.encode("WebAppData"),
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["sign"],
     );
     const secretKey = await crypto.subtle.sign(
       "HMAC",
-      keyMaterial,
-      new TextEncoder().encode("WebAppData"),
+      webAppDataKey,
+      encoder.encode(botToken),
     );
 
-    const signingKey = await crypto.subtle.importKey(
+    // hash = HMAC_SHA256(key=secret_key, data=data_check_string)
+    const secretKeyHandle = await crypto.subtle.importKey(
       "raw",
       secretKey,
       { name: "HMAC", hash: "SHA-256" },
       false,
-      ["verify"],
+      ["sign"],
+    );
+    const expected = new Uint8Array(
+      await crypto.subtle.sign(
+        "HMAC",
+        secretKeyHandle,
+        encoder.encode(dataCheckString),
+      ),
     );
 
-    const hashStr = hash.replace(/-/g, "+").replace(/_/g, "/");
-    const hashBytes = new Uint8Array(
-      Array.from(atob(hashStr)).map((c) => c.charCodeAt(0)),
-    );
+    const provided = hexToBytes(hash);
+    const valid = timingSafeEqual(expected, provided);
 
-    const valid = await crypto.subtle.verify(
-      "HMAC",
-      signingKey,
-      hashBytes,
-      new TextEncoder().encode(dataCheckString),
-    );
+    const authDateRaw = params.get("auth_date");
+    const authDateNum = Number(authDateRaw);
+    const authAgeSec =
+      Number.isFinite(authDateNum) && authDateNum > 0
+        ? Math.floor(Date.now() / 1000) - authDateNum
+        : null;
+
+    console.log("[auth] validateInitData: check result", {
+      valid,
+      fields: Array.from(params.keys()).sort(),
+      hashLength: hash.length,
+      hashLooksHex: /^[0-9a-fA-F]+$/.test(hash),
+      expectedHexPrefix: bytesToHex(expected).slice(0, 16),
+      providedHexPrefix: hash.slice(0, 16),
+      authDate: authDateRaw,
+      authAgeSec,
+      botTokenLength: botToken.length,
+      botTokenFingerprint: (await sha256Hex(botToken)).slice(0, 10),
+    });
 
     if (!valid) {
       console.warn("[auth] validateInitData: invalid signature");
@@ -99,7 +188,8 @@ async function validateInitData(
       console.warn("[auth] validateInitData: user field is missing");
       return { valid: false };
     }
-    const user = JSON.parse(decodeURIComponent(userStr));
+    // URLSearchParams уже раскодировал значение — повторный decodeURIComponent не нужен.
+    const user = JSON.parse(userStr);
     console.log("[auth] validateInitData: signature valid", { userId: user?.id });
     return { valid: true, user };
   } catch (err) {
