@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { supabase } from '../api/supabaseClient';
 import { signInWithTelegram } from '../api/auth';
 import { getErrorMessage } from '../utils/errorMessage';
+import { webApp } from '../telegram/webApp';
 
 export type AppUser = {
   id: string;
@@ -15,6 +16,7 @@ export type AppUser = {
 type AuthContextType = {
   user: AppUser | null;
   isLoading: boolean;
+  isLoggingIn: boolean;
   signIn: (initData: string) => Promise<void>;
   signOut: () => Promise<void>;
   isTeacher: boolean;
@@ -33,7 +35,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   // Если Supabase не настроен, загрузка не нужна вовсе.
   const [isLoading, setIsLoading] = useState(() => Boolean(supabase));
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const signIn = useCallback(async (initData: string) => {
+    setIsLoggingIn(true);
+    setAuthError(null);
+    try {
+      const result = await signInWithTelegram(initData);
+      setUser({
+        id: result.user.id,
+        telegram_id: result.user.telegram_id,
+        display_name: result.user.display_name,
+        role: result.user.role as 'student' | 'teacher',
+      });
+    } catch (err) {
+      console.error('[Auth] signIn failed:', err);
+      setAuthError(getErrorMessage(err));
+    } finally {
+      setIsLoggingIn(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -48,8 +70,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           display_name: profile.display_name ?? 'Игрок',
           role: profile.role ?? 'student',
         });
+        setIsLoading(false);
+        return;
       }
+
       setIsLoading(false);
+
+      // Сессии нет — автоматически входим через Telegram initData.
+      // Повторные попытки — только через кнопку «Повторить вход» (после authError).
+      const initData = webApp.getInitData();
+      if (initData) {
+        void signIn(initData);
+      }
     });
 
     // Слушаем изменения сессии
@@ -67,23 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
     return () => sub?.subscription.unsubscribe();
-  }, []);
-
-  const signIn = useCallback(async (initData: string) => {
-    setAuthError(null);
-    try {
-      const result = await signInWithTelegram(initData);
-      setUser({
-        id: result.user.id,
-        telegram_id: result.user.telegram_id,
-        display_name: result.user.display_name,
-        role: result.user.role as 'student' | 'teacher',
-      });
-    } catch (err) {
-      console.error('[Auth] signIn failed:', err);
-      setAuthError(getErrorMessage(err));
-    }
-  }, []);
+  }, [signIn]);
 
   const signOut = useCallback(async () => {
     if (!supabase) {
@@ -101,8 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isTeacher = user?.role === 'teacher';
 
   const value = useMemo<AuthContextType>(
-    () => ({ user, isLoading, signIn, signOut, isTeacher, authError }),
-    [user, isLoading, signIn, signOut, isTeacher, authError],
+    () => ({ user, isLoading, isLoggingIn, signIn, signOut, isTeacher, authError }),
+    [user, isLoading, isLoggingIn, signIn, signOut, isTeacher, authError],
   );
 
   return React.createElement(

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Layout } from "./layout";
 import { AuthProvider } from "./hooks/useAuth";
+import AuthGate from "./components/AuthGate";
 import MainScreen from "./screens/MainScreen";
 import LevelSelectScreen from "./screens/LevelSelectScreen";
 import GameScreen from "./screens/GameScreen";
@@ -17,17 +18,19 @@ function App() {
       <BrowserRouter>
         <div className="App">
           <Layout>
-            <Routes>
-              <Route path="/" element={<MainScreen />} />
-              <Route path="/levels" element={<LevelSelectScreen />} />
-              <Route path="/game" element={<GameScreen />} />
-              <Route path="/result" element={<ResultScreen />} />
-              <Route path="/rules" element={<RulesScreen />} />
-              <Route path="/puzzles" element={<PuzzlesScreen />} />
-              <Route path="/stats" element={<StatsScreen />} />
-              <Route path="/rating" element={<RatingScreen />} />
-              <Route path="/report" element={<ReportScreen />} />
-            </Routes>
+            <AuthGate>
+              <Routes>
+                <Route path="/" element={<MainScreen />} />
+                <Route path="/levels" element={<LevelSelectScreen />} />
+                <Route path="/game" element={<GameScreen />} />
+                <Route path="/result" element={<ResultScreen />} />
+                <Route path="/rules" element={<RulesScreen />} />
+                <Route path="/puzzles" element={<PuzzlesScreen />} />
+                <Route path="/stats" element={<StatsScreen />} />
+                <Route path="/rating" element={<RatingScreen />} />
+                <Route path="/report" element={<ReportScreen />} />
+              </Routes>
+            </AuthGate>
           </Layout>
         </div>
       </BrowserRouter>

@@ -6,7 +6,7 @@ import { useLogger } from '../hooks/useLogger';
 import { webApp, getSafeAreaCss } from '../telegram/webApp';
 
 export default function MainScreen() {
-  const { user, isLoading, isTeacher, signIn, authError } = useAuth();
+  const { user, isTeacher } = useAuth();
   const { show } = useToast();
   const { log, error } = useLogger();
   const navigate = useNavigate();
@@ -25,24 +25,6 @@ export default function MainScreen() {
       show('Ошибка инициализации Telegram WebApp: ' + msg, 'error');
     }
   }, [log, error, show]);
-
-  // Авторизация через Telegram initData — один раз, когда проверка сессии завершена
-  useEffect(() => {
-    if (isLoading || user) return;
-    const initData = webApp.getInitData();
-    if (!initData) return;
-    log('MainScreen: Telegram initData found, attempting signIn');
-    void signIn(initData);
-  }, [isLoading, user, signIn, log]);
-
-  const handleRetryAuth = useCallback(() => {
-    const initData = webApp.getInitData();
-    if (initData) {
-      void signIn(initData);
-    } else {
-      show('Нет данных инициализации Telegram', 'error');
-    }
-  }, [signIn, show]);
 
   const handlePlay = useCallback(() => {
     log('MainScreen: navigate to /levels');
@@ -73,50 +55,6 @@ export default function MainScreen() {
     log('MainScreen: navigate to /report');
     navigate('/report');
   }, [navigate, log]);
-
-  const handleHome = useCallback(() => navigate('/'), [navigate]);
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen" style={{ padding: getSafeAreaCss() }}>
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
-
-  // Показываем ошибку авторизации прямо на экране
-  if (authError) {
-    return (
-      <div
-        className="min-h-screen p-4 sm:p-6 flex flex-col items-center justify-center"
-        style={{
-          backgroundColor: 'var(--tg-theme-bg-color, #ffffff)',
-          color: 'var(--tg-theme-text-color, #000000)',
-          padding: getSafeAreaCss(),
-        }}
-      >
-        <div className="w-full max-w-md sm:max-w-lg lg:max-w-xl mx-auto">
-          <div className="bg-red-50 border border-red-200 text-red-700 p-6 rounded-xl mb-6 text-center shadow-sm">
-            <h2 className="text-xl font-bold mb-2">Ошибка входа</h2>
-            <p className="text-sm mb-4">{authError}</p>
-            <button
-              onClick={handleRetryAuth}
-              className="w-full py-3 bg-blue-600 text-white rounded font-medium hover:bg-blue-700 transition"
-            >
-              Повторить вход
-            </button>
-          </div>
-
-          <button
-            onClick={handleHome}
-            className="w-full py-3 border border-gray-300 rounded font-medium text-sm"
-          >
-            На главную
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
