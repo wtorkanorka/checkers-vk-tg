@@ -304,7 +304,7 @@ serve(async (req) => {
       console.log("[auth] auth user created", { authUserId });
     } else {
       // Пользователь существует — обновляем пароль, чтобы клиент мог войти
-      const { error: updateError } = await supabaseAdmin.auth.admin.updateUser(authUserId, {
+      const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(authUserId, {
         password: tempPassword,
       });
       if (updateError) {

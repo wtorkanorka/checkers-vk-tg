@@ -217,14 +217,18 @@ serve(async (req) => {
       },
     });
   } catch (err) {
+    const message =
+      err instanceof Error
+        ? err.message
+        : err && typeof err === "object" && "message" in err
+          ? String((err as { message: unknown }).message)
+          : String(err);
     console.error(
       "[report] unhandled error:",
-      err instanceof Error ? err.stack : String(err),
+      err instanceof Error ? err.stack : JSON.stringify(err),
     );
     return new Response(
-      JSON.stringify({
-        error: err instanceof Error ? err.message : String(err),
-      }),
+      JSON.stringify({ error: message }),
       {
         status: 500,
         headers: {
